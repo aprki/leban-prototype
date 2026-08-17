@@ -105,7 +105,9 @@ const promotions = [
 const friendProfiles = [
   { id: 'meiling', name: '陳美玲', avatar: '美玲', relation: '攝影散步認識', sharing: true, activityId: 'singalong', note: '想找人一起唱老歌' },
   { id: 'ade', name: '林阿德', avatar: '阿德', relation: '同行小組認識', sharing: false, activityId: '', note: '' },
-  { id: 'yulan', name: '王玉蘭', avatar: '玉蘭', relation: '美玲推薦的朋友', sharing: true, activityId: 'museum', note: '第一次參加美術館導覽' }
+  { id: 'yulan', name: '王玉蘭', avatar: '玉蘭', relation: '美玲推薦的朋友', sharing: true, activityId: 'museum', note: '第一次參加美術館導覽' },
+  { id: 'lihua', name: '張麗華', avatar: '麗華', relation: '參加過同一場手機課', sharing: true, activityId: 'fraud-class', note: '想一起學手機防詐' },
+  { id: 'shufen', name: '許淑芬', avatar: '淑芬', relation: '玉蘭推薦的朋友', sharing: false, activityId: '', note: '' }
 ];
 
 const defaultState = {
@@ -116,6 +118,7 @@ const defaultState = {
   voiceStatus: 'idle', scanCase: 'risk', scanStage: 'input', scanStep: 0,
   familyRecommend: true, familySafeNotify: false, afterEventNotify: false,
   friendActivitySharing: false, friendIds: ['meiling', 'ade'],
+  incomingFriendRequestIds: ['yulan', 'shufen'], outgoingFriendRequestIds: [], blockedFriendIds: [],
   llmConnected: false, llmModel: 'gpt-5.6-luna', llmStatus: 'checking',
   llmResult: null, llmError: '', recommendationIds: [],
   lastQuery: '這個星期三下午，有沒有免費、不要走太多路的活動？'
@@ -124,7 +127,16 @@ const defaultState = {
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem('leban-prototype-state') || '{}');
-    return { ...defaultState, ...saved, prefs: { ...defaultState.prefs, ...(saved.prefs || {}) }, screen: saved.onboarded ? 'home' : 'welcome' };
+    const validFriendIds = new Set(friendProfiles.map(friend => friend.id));
+    const friendIds = (Array.isArray(saved.friendIds) ? saved.friendIds : defaultState.friendIds).filter(id => validFriendIds.has(id));
+    const blockedFriendIds = (Array.isArray(saved.blockedFriendIds) ? saved.blockedFriendIds : defaultState.blockedFriendIds).filter(id => validFriendIds.has(id) && !friendIds.includes(id));
+    const incomingFriendRequestIds = (Array.isArray(saved.incomingFriendRequestIds) ? saved.incomingFriendRequestIds : defaultState.incomingFriendRequestIds).filter(id => validFriendIds.has(id) && !friendIds.includes(id) && !blockedFriendIds.includes(id));
+    const outgoingFriendRequestIds = (Array.isArray(saved.outgoingFriendRequestIds) ? saved.outgoingFriendRequestIds : defaultState.outgoingFriendRequestIds).filter(id => validFriendIds.has(id) && !friendIds.includes(id) && !blockedFriendIds.includes(id) && !incomingFriendRequestIds.includes(id));
+    return {
+      ...defaultState, ...saved, prefs: { ...defaultState.prefs, ...(saved.prefs || {}) },
+      friendIds, blockedFriendIds, incomingFriendRequestIds, outgoingFriendRequestIds,
+      screen: saved.onboarded ? 'home' : 'welcome'
+    };
   } catch { return { ...defaultState }; }
 }
 
@@ -155,6 +167,7 @@ function go(screen, updates = {}) {
 }
 
 function getActivity(id = state.selectedActivity) { return activities.find(item => item.id === id) || activities[0]; }
+function getFriend(id) { return friendProfiles.find(friend => friend.id === id); }
 function isSaved(id) { return state.bookmarks.includes(id); }
 
 function topbar(title, back = '', help = true) {
@@ -516,6 +529,7 @@ function renderSchedule() {
 function renderFriends() {
   const friends = state.friendIds.map(id => friendProfiles.find(friend => friend.id === id)).filter(Boolean);
   const sharedCount = friends.filter(friend => friend.sharing && friend.activityId).length;
+  const incomingCount = state.incomingFriendRequestIds.length;
   return `<main class="screen">
     ${topbar('好友動態', 'profile')}
     <div class="list-header"><p class="eyebrow">只看彼此願意分享的內容</p><h1>好友最近想去哪裡？</h1><p class="muted">你有 ${friends.length} 位好友，其中 ${sharedCount} 位分享了活動。</p></div>
@@ -526,7 +540,8 @@ function renderFriends() {
       <button class="switch ${state.friendActivitySharing ? 'on' : ''}" data-action="toggle-setting" data-key="friendActivitySharing" role="switch" aria-checked="${state.friendActivitySharing}" aria-label="分享我的參與活動"></button>
     </div>
     <p class="privacy-hint">不論是否開啟，都不會分享電話、住址、即時位置或私人訊息。</p>
-    <div class="section-title"><h2>好友活動</h2><button class="btn btn-outline btn-sm" data-action="show-add-friend">＋ 加好友</button></div>
+    ${incomingCount ? `<button class="friend-request-banner" data-action="go" data-to="friendManage"><span class="member-avatar">${getFriend(state.incomingFriendRequestIds[0])?.avatar || '新'}</span><span><strong>有 ${incomingCount} 個好友邀請</strong><small>接受後才能彼此看到公開活動</small></span>${icon('arrow','sm')}</button>` : ''}
+    <div class="section-title"><h2>好友活動</h2><button class="btn btn-outline btn-sm" data-action="go" data-to="friendManage">管理好友</button></div>
     <div class="friend-feed">
       ${friends.map(friend => {
         if (!friend.sharing || !friend.activityId) return `<article class="friend-activity private">
@@ -541,6 +556,29 @@ function renderFriends() {
       }).join('')}
     </div>
     <div class="notice notice-safe" style="margin-top:16px">${icon('shield')}<span><strong>分享由每個人自己決定</strong><br>好友關閉分享後，原本的活動內容會立即隱藏。</span></div>
+    ${bottomNav('profile')}
+  </main>`;
+}
+
+function renderFriendManage() {
+  const incoming = state.incomingFriendRequestIds.map(getFriend).filter(Boolean);
+  const outgoing = state.outgoingFriendRequestIds.map(getFriend).filter(Boolean);
+  const friends = state.friendIds.map(getFriend).filter(Boolean);
+  const blocked = state.blockedFriendIds.map(getFriend).filter(Boolean);
+  return `<main class="screen">
+    ${topbar('好友管理', 'friends')}
+    <div class="list-header"><p class="eyebrow">雙方確認後才是好友</p><h1>管理邀請與好友</h1><p class="muted">不會用電話號碼公開搜尋，也不會自動加入聯絡人。</p></div>
+    ${demoRibbon()}
+    <button class="btn btn-primary btn-block" style="margin-top:14px" data-action="show-add-friend">＋ 邀請好友</button>
+    <div class="settings-group"><h2>收到的邀請 ${incoming.length ? `<span class="count-badge">${incoming.length}</span>` : ''}</h2>
+      ${incoming.length ? `<div class="request-list">${incoming.map(friend => `<article class="request-card"><div class="friend-head"><div class="member-avatar">${friend.avatar}</div><div><strong>${friend.name}</strong><p>${friend.relation}</p></div></div><p class="small">接受後，你們只能看到彼此主動公開的活動。</p><div class="request-actions"><button class="btn btn-primary btn-sm" data-action="accept-friend-request" data-id="${friend.id}">接受</button><button class="btn btn-outline btn-sm" data-action="decline-friend-request" data-id="${friend.id}">婉拒</button></div></article>`).join('')}</div>` : '<div class="empty-inline">目前沒有待處理的好友邀請。</div>'}
+    </div>
+    ${outgoing.length ? `<div class="settings-group"><h2>等待對方確認</h2><div class="settings-card">${outgoing.map(friend => `<div class="setting-row"><span class="member-avatar small-avatar">${friend.avatar}</span><span class="setting-copy"><strong>${friend.name}</strong><span>${friend.relation}</span></span><span class="pill neutral">已送出</span></div>`).join('')}</div></div>` : ''}
+    <div class="settings-group"><h2>我的好友（${friends.length}）</h2><div class="settings-card">
+      ${friends.map(friend => `<button class="setting-row" data-action="manage-friend" data-id="${friend.id}"><span class="member-avatar small-avatar">${friend.avatar}</span><span class="setting-copy"><strong>${friend.name}</strong><span>${friend.sharing ? '有分享活動' : '目前沒有分享活動'}</span></span>${icon('arrow','sm')}</button>`).join('') || '<div class="empty-inline">目前還沒有好友。</div>'}
+    </div></div>
+    ${blocked.length ? `<div class="settings-group"><h2>已封鎖（${blocked.length}）</h2><div class="settings-card">${blocked.map(friend => `<div class="setting-row"><span class="member-avatar small-avatar blocked-avatar">${friend.avatar}</span><span class="setting-copy"><strong>${friend.name}</strong><span>彼此無法查看活動或送出邀請</span></span><button class="btn btn-outline btn-sm" data-action="unblock-friend" data-id="${friend.id}">解除</button></div>`).join('')}</div></div>` : ''}
+    <div class="notice notice-safe" style="margin-top:18px">${icon('shield')}<span><strong>安全優先</strong><br>解除好友或封鎖不會通知對方；Prototype 只在這台裝置保存狀態。</span></div>
     ${bottomNav('profile')}
   </main>`;
 }
@@ -676,7 +714,7 @@ function render() {
     results: renderResults, explore: renderExplore, detail: renderDetail, registration: renderRegistration,
     success: renderSuccess, companion: renderCompanion, schedule: renderSchedule, safety: renderSafety,
     scanConfirm: renderScanConfirm, scanning: renderScanning, safetyResult: renderSafetyResult, profile: renderProfile,
-    friends: renderFriends
+    friends: renderFriends, friendManage: renderFriendManage
   };
   app.innerHTML = (screens[state.screen] || renderHome)();
   document.title = `${document.querySelector('h1')?.textContent?.trim() || '樂伴'}｜樂伴 Prototype`;
@@ -730,14 +768,22 @@ function showLlmConfigSheet() {
 }
 
 function showAddFriendSheet() {
-  const suggestions = friendProfiles.filter(friend => !state.friendIds.includes(friend.id));
+  const unavailableIds = new Set([...state.friendIds, ...state.incomingFriendRequestIds, ...state.outgoingFriendRequestIds, ...state.blockedFriendIds]);
+  const suggestions = friendProfiles.filter(friend => !unavailableIds.has(friend.id));
   showSheet(`<div class="sheet-header"><div><p class="eyebrow">Prototype 示意</p><h2>加入好友</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div>
     <label class="form-label" for="friend-code">好友邀請碼</label>
     <div class="inline-form"><input id="friend-code" class="form-input" inputmode="text" placeholder="例如：LEBAN-1234"><button class="btn btn-outline" data-action="send-friend-invite">加入</button></div>
     <p class="small muted">正式版需經對方確認後才會成為好友；不會用電話號碼公開搜尋。</p>
     <div class="section-title"><h2>你可能認識</h2></div>
-    ${suggestions.length ? suggestions.map(friend => `<div class="member"><div class="member-avatar">${friend.avatar}</div><div class="member-copy"><strong>${friend.name}</strong><p>${friend.relation}</p></div><button class="btn btn-primary btn-sm" data-action="add-friend" data-id="${friend.id}">加好友</button></div>`).join('') : '<div class="notice notice-safe">目前沒有新的示意好友。</div>'}
+    ${suggestions.length ? suggestions.map(friend => `<div class="member"><div class="member-avatar">${friend.avatar}</div><div class="member-copy"><strong>${friend.name}</strong><p>${friend.relation}</p></div><button class="btn btn-primary btn-sm" data-action="send-friend-request" data-id="${friend.id}">送出邀請</button></div>`).join('') : '<div class="notice notice-safe">目前沒有新的示意好友。</div>'}
     <div class="notice notice-safe" style="margin-top:14px">${icon('shield')}<span>加好友後仍只能看到對方主動分享的活動。</span></div>`);
+}
+
+function showManageFriendSheet(friend) {
+  showSheet(`<div class="sheet-header"><div><p class="eyebrow">好友管理</p><h2>${friend.name}</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div>
+    <div class="member"><div class="member-avatar">${friend.avatar}</div><div class="member-copy"><strong>${friend.name}</strong><p>${friend.relation}</p></div></div>
+    <p class="small muted" style="margin-top:14px">解除好友後不會再看到彼此的好友活動；封鎖後也不能再次送出邀請。</p>
+    <div class="button-stack"><button class="btn btn-outline btn-block" data-action="confirm-unfriend" data-id="${friend.id}">解除好友</button><button class="btn btn-danger btn-block" data-action="confirm-block" data-id="${friend.id}">封鎖這位使用者</button><button class="btn btn-ghost btn-block" data-action="close-sheet">取消</button></div>`);
 }
 
 async function refreshLlmStatus() {
@@ -914,14 +960,46 @@ document.addEventListener('click', async (event) => {
 
   if (action === 'help') { helpSheet(); return; }
   if (action === 'show-add-friend') { showAddFriendSheet(); return; }
-  if (action === 'add-friend') {
+  if (action === 'send-friend-request') {
     const id = target.dataset.id;
-    if (!state.friendIds.includes(id) && friendProfiles.some(friend => friend.id === id)) state.friendIds = [...state.friendIds, id];
-    persist(); closeSheet(); render(); showToast('已加入示意好友，可以看到對方公開的活動。'); return;
+    if (!state.friendIds.includes(id) && !state.outgoingFriendRequestIds.includes(id) && getFriend(id)) state.outgoingFriendRequestIds = [...state.outgoingFriendRequestIds, id];
+    persist(); closeSheet(); render(); showToast('好友邀請已送出，需等待對方確認。'); return;
   }
   if (action === 'send-friend-invite') {
     const code = document.querySelector('#friend-code')?.value.trim();
-    showToast(code ? '已送出示意好友邀請，等待對方確認。' : '請先輸入好友邀請碼。'); return;
+    if (!code) { showToast('請先輸入好友邀請碼。'); return; }
+    const unavailableIds = new Set([...state.friendIds, ...state.incomingFriendRequestIds, ...state.outgoingFriendRequestIds, ...state.blockedFriendIds]);
+    const candidate = friendProfiles.find(friend => !unavailableIds.has(friend.id));
+    if (!candidate) { showToast('目前沒有可使用此示意邀請碼加入的好友。'); return; }
+    state.outgoingFriendRequestIds = [...state.outgoingFriendRequestIds, candidate.id];
+    persist(); closeSheet(); render(); showToast('已送出示意好友邀請，等待對方確認。'); return;
+  }
+  if (action === 'accept-friend-request') {
+    const id = target.dataset.id;
+    state.incomingFriendRequestIds = state.incomingFriendRequestIds.filter(item => item !== id);
+    if (!state.friendIds.includes(id) && getFriend(id)) state.friendIds = [...state.friendIds, id];
+    persist(); render(); showToast('已接受好友邀請，現在可以看到對方公開的活動。'); return;
+  }
+  if (action === 'decline-friend-request') {
+    state.incomingFriendRequestIds = state.incomingFriendRequestIds.filter(item => item !== target.dataset.id);
+    persist(); render(); showToast('已婉拒邀請，不會通知對方原因。'); return;
+  }
+  if (action === 'manage-friend') { const friend = getFriend(target.dataset.id); if (friend) showManageFriendSheet(friend); return; }
+  if (action === 'confirm-unfriend') {
+    state.friendIds = state.friendIds.filter(item => item !== target.dataset.id);
+    persist(); closeSheet(); render(); showToast('已解除好友，不會通知對方。'); return;
+  }
+  if (action === 'confirm-block') {
+    const id = target.dataset.id;
+    state.friendIds = state.friendIds.filter(item => item !== id);
+    state.incomingFriendRequestIds = state.incomingFriendRequestIds.filter(item => item !== id);
+    state.outgoingFriendRequestIds = state.outgoingFriendRequestIds.filter(item => item !== id);
+    if (!state.blockedFriendIds.includes(id) && getFriend(id)) state.blockedFriendIds = [...state.blockedFriendIds, id];
+    persist(); closeSheet(); render(); showToast('已封鎖這位示意使用者。'); return;
+  }
+  if (action === 'unblock-friend') {
+    state.blockedFriendIds = state.blockedFriendIds.filter(item => item !== target.dataset.id);
+    persist(); render(); showToast('已解除封鎖；不會自動恢復好友關係。'); return;
   }
   if (action === 'llm-config') { showLlmConfigSheet(); return; }
   if (action === 'save-llm-config') {

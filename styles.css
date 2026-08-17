@@ -446,6 +446,9 @@ p { font-size: 18px; line-height: 1.55; }
 .sharing-control .setting-copy { flex: 1; }
 .privacy-hint { margin: 8px 4px 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .friend-feed { display: grid; gap: 12px; }
+.friend-request-banner { display: grid; width: 100%; grid-template-columns: auto 1fr auto; align-items: center; gap: 11px; margin-top: 16px; padding: 12px 13px; border: 1px solid #edc8a3; border-radius: 17px; color: var(--ink); background: #fff5e8; text-align: left; cursor: pointer; }
+.friend-request-banner strong, .friend-request-banner small { display: block; }
+.friend-request-banner small { margin-top: 2px; color: var(--muted); font-size: 13px; }
 .friend-activity { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow-sm); }
 .friend-head { display: flex; align-items: center; gap: 11px; padding: 12px 13px; border-bottom: 1px solid var(--line); }
 .friend-head > div:nth-child(2) { min-width: 0; flex: 1; }
@@ -458,6 +461,16 @@ p { font-size: 18px; line-height: 1.55; }
 .friend-activity.private { box-shadow: none; }
 .private-activity { display: flex; align-items: flex-start; gap: 10px; padding: 17px 14px; color: var(--muted); background: #f4f4f1; }
 .private-activity svg { flex: 0 0 auto; }
+.count-badge { display: inline-grid; min-width: 25px; height: 25px; place-items: center; margin-left: 5px; border-radius: 999px; color: #fff; background: var(--coral); font-size: 13px; vertical-align: 2px; }
+.request-list { display: grid; gap: 11px; }
+.request-card { padding: 0 13px 14px; border: 1px solid #edc8a3; border-radius: 17px; background: #fff; }
+.request-card .friend-head { margin: 0 -13px 11px; }
+.request-card > p { margin-bottom: 11px; }
+.request-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.empty-inline { padding: 19px 14px; border: 1px dashed #d7d2c9; border-radius: 15px; color: var(--muted); background: #f8f6f1; font-size: 15px; text-align: center; }
+.settings-card .empty-inline { border: 0; }
+.member-avatar.small-avatar { width: 42px; height: 42px; font-size: 12px; }
+.member-avatar.blocked-avatar { background: #777d7a; filter: grayscale(1); }
 .inline-form { display: grid; grid-template-columns: 1fr auto; align-items: stretch; gap: 8px; }
 .inline-form .form-input { min-width: 0; }
 .host-badge { color: var(--coral-dark); font-size: 13px; font-weight: 800; }
