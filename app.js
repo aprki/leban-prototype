@@ -102,6 +102,12 @@ const promotions = [
   { id: 'exhibition', title: '捷運沿線展覽敬老票', provider: '城北展覽館（示意）', emoji: '🎨', original: 'NT$350', price: 'NT$175', eligibility: '你符合 65+ 資格', match: 'eligible', ends: '2026/8/31', urgency: '剩 14 天', method: '現場出示證件', transit: '圓山站步行 9 分鐘', image: 'assets/activity-museum.jpg', detailId: 'museum', updated: '2026/8/17 08:30' }
 ];
 
+const friendProfiles = [
+  { id: 'meiling', name: '陳美玲', avatar: '美玲', relation: '攝影散步認識', sharing: true, activityId: 'singalong', note: '想找人一起唱老歌' },
+  { id: 'ade', name: '林阿德', avatar: '阿德', relation: '同行小組認識', sharing: false, activityId: '', note: '' },
+  { id: 'yulan', name: '王玉蘭', avatar: '玉蘭', relation: '美玲推薦的朋友', sharing: true, activityId: 'museum', note: '第一次參加美術館導覽' }
+];
+
 const defaultState = {
   screen: 'welcome', onboardingStep: 1, onboarded: false,
   prefs: { areas: ['大安區'], interests: ['散步', '展覽'], mobility: ['少樓梯', '步行 10 分鐘內'] },
@@ -109,6 +115,7 @@ const defaultState = {
   selectedActivity: 'photo-walk', exploreTab: 'all', scheduleTab: 'upcoming',
   voiceStatus: 'idle', scanCase: 'risk', scanStage: 'input', scanStep: 0,
   familyRecommend: true, familySafeNotify: false, afterEventNotify: false,
+  friendActivitySharing: false, friendIds: ['meiling', 'ade'],
   llmConnected: false, llmModel: 'gpt-5.6-luna', llmStatus: 'checking',
   llmResult: null, llmError: '', recommendationIds: [],
   lastQuery: '這個星期三下午，有沒有免費、不要走太多路的活動？'
@@ -298,6 +305,11 @@ function renderHome() {
     <div class="quick-prompts" aria-label="快速搜尋句型">
       ${['今天附近有什麼？', '找免費或敬老優惠', '不要走太多路'].map(text => `<button class="prompt-chip" data-action="quick-search">${text}</button>`).join('')}
     </div>
+    <button class="friend-preview" data-action="go" data-to="friends">
+      <span class="friend-preview-avatars"><span>美玲</span><span>阿德</span></span>
+      <span><strong>好友動態</strong><small>看看好友最近想參加什麼活動</small></span>
+      ${icon('arrow', 'sm')}
+    </button>
     ${state.registered ? `<div class="section-title"><h2>下一個行程</h2></div>${nextTripCard()}` : ''}
     <div class="section-title"><h2>本週優惠</h2><button class="btn btn-ghost btn-sm" data-action="go" data-to="explore">看全部</button></div>
     <div class="mini-promo"><div class="mini-visual museum">🏛️</div><div><h3>市立場館 65+ 免費</h3><p><strong>你符合資格</strong>・現場出示證件</p></div>${icon('arrow')}</div>
@@ -501,6 +513,38 @@ function renderSchedule() {
   </main>`;
 }
 
+function renderFriends() {
+  const friends = state.friendIds.map(id => friendProfiles.find(friend => friend.id === id)).filter(Boolean);
+  const sharedCount = friends.filter(friend => friend.sharing && friend.activityId).length;
+  return `<main class="screen">
+    ${topbar('好友動態', 'profile')}
+    <div class="list-header"><p class="eyebrow">只看彼此願意分享的內容</p><h1>好友最近想去哪裡？</h1><p class="muted">你有 ${friends.length} 位好友，其中 ${sharedCount} 位分享了活動。</p></div>
+    ${demoRibbon()}
+    <div class="sharing-control ${state.friendActivitySharing ? 'enabled' : ''}">
+      <span class="setting-icon">${icon(state.friendActivitySharing ? 'eye' : 'lock','sm')}</span>
+      <span class="setting-copy"><strong>分享我的參與活動</strong><span>${state.friendActivitySharing ? '好友可看到你參加的活動名稱與時間' : '目前關閉，好友看不到你的活動'}</span></span>
+      <button class="switch ${state.friendActivitySharing ? 'on' : ''}" data-action="toggle-setting" data-key="friendActivitySharing" role="switch" aria-checked="${state.friendActivitySharing}" aria-label="分享我的參與活動"></button>
+    </div>
+    <p class="privacy-hint">不論是否開啟，都不會分享電話、住址、即時位置或私人訊息。</p>
+    <div class="section-title"><h2>好友活動</h2><button class="btn btn-outline btn-sm" data-action="show-add-friend">＋ 加好友</button></div>
+    <div class="friend-feed">
+      ${friends.map(friend => {
+        if (!friend.sharing || !friend.activityId) return `<article class="friend-activity private">
+          <div class="friend-head"><div class="member-avatar">${friend.avatar}</div><div><strong>${friend.name}</strong><p>${friend.relation}</p></div></div>
+          <div class="private-activity">${icon('lock','sm')}<span><strong>沒有分享活動</strong><br>這位好友目前關閉活動分享。</span></div>
+        </article>`;
+        const activity = getActivity(friend.activityId);
+        return `<article class="friend-activity">
+          <div class="friend-head"><div class="member-avatar">${friend.avatar}</div><div><strong>${friend.name}</strong><p>${friend.relation}</p></div><span class="pill">好友分享</span></div>
+          <div class="friend-activity-body"><img src="${activity.image}" alt="${activity.title}活動情境示意照"><div><p class="eyebrow">${activity.date}</p><h3>${activity.title}</h3><p>${friend.note}</p><button class="btn btn-ghost btn-sm" data-action="detail" data-id="${activity.id}">查看活動 ${icon('arrow','sm')}</button></div></div>
+        </article>`;
+      }).join('')}
+    </div>
+    <div class="notice notice-safe" style="margin-top:16px">${icon('shield')}<span><strong>分享由每個人自己決定</strong><br>好友關閉分享後，原本的活動內容會立即隱藏。</span></div>
+    ${bottomNav('profile')}
+  </main>`;
+}
+
 const scanCases = {
   risk: {
     label: '補助登記', title: '這則訊息有 3 個需要留意的風險訊號', tone: 'high',
@@ -606,6 +650,10 @@ function renderProfile() {
     <div class="settings-group"><h2>AI 推薦（本機測試）</h2><div class="settings-card">
       <button class="setting-row" data-action="llm-config"><span class="setting-icon">${icon('search','sm')}</span><span class="setting-copy"><strong>OpenAI LLM 連線</strong><span>${state.llmStatus === 'checking' ? '正在確認本機 server' : state.llmConnected ? `${state.llmModel}・只保留在 server 記憶體` : '未連線・目前使用示意推薦'}</span></span><span class="pill ${state.llmConnected ? '' : 'neutral'}">${state.llmConnected ? '已連線' : '未設定'}</span></button>
     </div><div class="notice notice-safe" style="margin-top:10px">${icon('lock','sm')}<span>API key 不會存入瀏覽器、Git 或檔案；關閉本機 server 後會消失。</span></div></div>
+    <div class="settings-group"><h2>好友與活動分享</h2><div class="settings-card">
+      <button class="setting-row" data-action="go" data-to="friends"><span class="setting-icon">${icon('users','sm')}</span><span class="setting-copy"><strong>好友與好友動態</strong><span>${state.friendIds.length} 位好友・查看好友公開的活動</span></span>${icon('arrow','sm')}</button>
+      <div class="setting-row"><span class="setting-icon">${icon('eye','sm')}</span><span class="setting-copy"><strong>分享我的參與活動</strong><span>${state.friendActivitySharing ? '已開啟，可隨時關閉' : '已關閉，好友看不到你的活動'}</span></span><button class="switch ${state.friendActivitySharing ? 'on' : ''}" data-action="toggle-setting" data-key="friendActivitySharing" role="switch" aria-checked="${state.friendActivitySharing}" aria-label="分享我的參與活動"></button></div>
+    </div></div>
     <div class="settings-group"><h2>家人協助權限</h2><div class="settings-card">
       <div class="setting-row"><span class="setting-icon">${icon('bell','sm')}</span><span class="setting-copy"><strong>活動結束後通知女兒我已平安</strong><span>預設關閉，由你決定</span></span><button class="switch ${state.afterEventNotify ? 'on' : ''}" data-action="toggle-setting" data-key="afterEventNotify" role="switch" aria-checked="${state.afterEventNotify}" aria-label="活動結束後通知女兒"></button></div>
       <div class="setting-row"><span class="setting-icon">${icon('calendar','sm')}</span><span class="setting-copy"><strong>允許女兒推薦活動</strong><span>她看不到你的完整活動紀錄</span></span><button class="switch ${state.familyRecommend ? 'on' : ''}" data-action="toggle-setting" data-key="familyRecommend" role="switch" aria-checked="${state.familyRecommend}" aria-label="允許女兒推薦活動"></button></div>
@@ -627,7 +675,8 @@ function render() {
     welcome: renderWelcome, onboarding: renderOnboarding, home: renderHome, voice: renderVoice, llmLoading: renderLlmLoading,
     results: renderResults, explore: renderExplore, detail: renderDetail, registration: renderRegistration,
     success: renderSuccess, companion: renderCompanion, schedule: renderSchedule, safety: renderSafety,
-    scanConfirm: renderScanConfirm, scanning: renderScanning, safetyResult: renderSafetyResult, profile: renderProfile
+    scanConfirm: renderScanConfirm, scanning: renderScanning, safetyResult: renderSafetyResult, profile: renderProfile,
+    friends: renderFriends
   };
   app.innerHTML = (screens[state.screen] || renderHome)();
   document.title = `${document.querySelector('h1')?.textContent?.trim() || '樂伴'}｜樂伴 Prototype`;
@@ -678,6 +727,17 @@ function showLlmConfigSheet() {
     <div class="notice notice-danger" style="margin-top:14px">${icon('lock')}<span><strong>只適合本機測試</strong><br>正式部署時不可讓使用者在網頁輸入平台共用 key，應改用後端 secret 與個別帳戶權限。</span></div>
     <p class="small" style="margin:14px 0"><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">前往 OpenAI 建立 API key</a></p>
     <div class="button-stack"><button class="btn btn-primary btn-block" data-action="save-llm-config">儲存並啟用</button>${state.llmConnected ? '<button class="btn btn-outline btn-block" data-action="clear-llm-config">清除這次連線</button>' : ''}</div>`);
+}
+
+function showAddFriendSheet() {
+  const suggestions = friendProfiles.filter(friend => !state.friendIds.includes(friend.id));
+  showSheet(`<div class="sheet-header"><div><p class="eyebrow">Prototype 示意</p><h2>加入好友</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div>
+    <label class="form-label" for="friend-code">好友邀請碼</label>
+    <div class="inline-form"><input id="friend-code" class="form-input" inputmode="text" placeholder="例如：LEBAN-1234"><button class="btn btn-outline" data-action="send-friend-invite">加入</button></div>
+    <p class="small muted">正式版需經對方確認後才會成為好友；不會用電話號碼公開搜尋。</p>
+    <div class="section-title"><h2>你可能認識</h2></div>
+    ${suggestions.length ? suggestions.map(friend => `<div class="member"><div class="member-avatar">${friend.avatar}</div><div class="member-copy"><strong>${friend.name}</strong><p>${friend.relation}</p></div><button class="btn btn-primary btn-sm" data-action="add-friend" data-id="${friend.id}">加好友</button></div>`).join('') : '<div class="notice notice-safe">目前沒有新的示意好友。</div>'}
+    <div class="notice notice-safe" style="margin-top:14px">${icon('shield')}<span>加好友後仍只能看到對方主動分享的活動。</span></div>`);
 }
 
 async function refreshLlmStatus() {
@@ -853,6 +913,16 @@ document.addEventListener('click', async (event) => {
   if (action === 'delete-scan') { go('safety', { scanStage: 'input' }); showToast('已刪除這筆本機示意紀錄。'); return; }
 
   if (action === 'help') { helpSheet(); return; }
+  if (action === 'show-add-friend') { showAddFriendSheet(); return; }
+  if (action === 'add-friend') {
+    const id = target.dataset.id;
+    if (!state.friendIds.includes(id) && friendProfiles.some(friend => friend.id === id)) state.friendIds = [...state.friendIds, id];
+    persist(); closeSheet(); render(); showToast('已加入示意好友，可以看到對方公開的活動。'); return;
+  }
+  if (action === 'send-friend-invite') {
+    const code = document.querySelector('#friend-code')?.value.trim();
+    showToast(code ? '已送出示意好友邀請，等待對方確認。' : '請先輸入好友邀請碼。'); return;
+  }
   if (action === 'llm-config') { showLlmConfigSheet(); return; }
   if (action === 'save-llm-config') {
     const apiKey = document.querySelector('#llm-api-key')?.value || '';
@@ -883,7 +953,7 @@ document.addEventListener('click', async (event) => {
   if (action === 'official') { showOfficialSheet(); return; }
   if (action === 'share') { showToast('已準備 LINE 分享預覽（Prototype 不會真的送出）。'); return; }
   if (action === 'privacy') {
-    showSheet(`<div class="sheet-header"><div><p class="eyebrow">資料由你決定</p><h2>個資與隱私說明</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><div class="notice notice-safe">${icon('lock')}<span>Prototype 只使用固定假資料，不蒐集真實身分證、付款、醫療或登入資料。</span></div><p style="margin-top:14px">同行預設不分享電話、住址與即時位置；家人看不到私人對話或完整活動紀錄。</p><button class="btn btn-primary btn-block" data-action="close-sheet">我知道了</button>`); return;
+    showSheet(`<div class="sheet-header"><div><p class="eyebrow">資料由你決定</p><h2>個資與隱私說明</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><div class="notice notice-safe">${icon('lock')}<span>Prototype 只使用固定假資料，不蒐集真實身分證、付款、醫療或登入資料。</span></div><p style="margin-top:14px">好友活動分享預設關閉，可隨時開啟或關閉；關閉後好友不會看到你的活動名稱與時間。同行不分享電話、住址與即時位置，家人也看不到私人對話或完整活動紀錄。</p><button class="btn btn-primary btn-block" data-action="close-sheet">我知道了</button>`); return;
   }
   if (action === 'toggle-setting') { const key = target.dataset.key; state[key] = !state[key]; persist(); render(); showToast('設定已儲存在這台裝置。'); return; }
   if (action === 'edit-interests') { showPreferenceSheet('interests', '我的興趣', ['散步','展覽','唱歌','課程','志工','聚餐']); return; }
