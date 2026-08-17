@@ -1,0 +1,759 @@
+const app = document.querySelector('#app');
+const overlayRoot = document.querySelector('#overlay-root');
+
+const iconPaths = {
+  back: '<path d="m15 18-6-6 6-6"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2 1-1.2 2"/><path d="M12 17h.01"/>',
+  home: '<path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/>',
+  walk: '<circle cx="13" cy="4" r="2"/><path d="m7 21 3-7 2 2v5M10 14l2-5 4 3 3 1M9 9l-3 3"/>',
+  camera: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="m7 7 2-3h6l2 3"/><circle cx="12" cy="13" r="3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  pin: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  ticket: '<path d="M3 8a2 2 0 0 0 0 4v5h18v-5a2 2 0 0 0 0-4V3H3Z"/><path d="M13 5v2M13 10v2M13 15v2"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>',
+  heartFill: '<path fill="currentColor" stroke="currentColor" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  chevron: '<path d="m7 10 5 5 5-5"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2.1Z"/>',
+  external: '<path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+  text: '<path d="M4 6V4h16v2M9 20h6M12 4v16"/>',
+  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 15H6L5 6M10 11v6M14 11v6"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/>'
+};
+
+function icon(name, cls = '') {
+  return `<svg class="icon ${cls}" aria-hidden="true" viewBox="0 0 24 24">${iconPaths[name] || iconPaths.info}</svg>`;
+}
+
+const activities = [
+  {
+    id: 'photo-walk', title: '銀髮手機攝影散步', category: '散步・課程', organizer: '大安樂活學堂（示意）',
+    image: 'assets/activity-photo-walk.jpg', date: '8 月 19 日・週三', time: '15:00–16:30', location: '大安森林公園',
+    transit: '大安森林公園站・步行 6 分鐘', price: '免費', eligibility: '60 歲以上，不限戶籍',
+    exertion: '輕鬆', seats: '尚有 8 名', companions: 3, tags: ['免費', '有座位', '少樓梯'],
+    fit: '免費、有座位，從捷運站步行約 6 分鐘。慢走途中會安排休息。',
+    activity: '慢走約 40 分鐘，中途可休息', access: '5 號出口有電梯；園區有座位、廁所與遮雨處',
+    bring: '身分證、手機、飲用水', deadline: '8 月 18 日 18:00', rule: '線上示範報名；優惠不可與其他方案併用',
+    weather: '小雨移至遊客中心；大雨取消並通知', cancel: '活動前一天可取消', updated: '2026/8/17 09:00'
+  },
+  {
+    id: 'singalong', title: '午後經典老歌歡唱', category: '唱歌・才藝', organizer: '大安區樂活中心（示意）',
+    image: 'assets/activity-singalong.jpg', date: '8 月 19 日・週三', time: '14:00–16:00', location: '大安區活動中心',
+    transit: '信義安和站・步行 8 分鐘', price: '免費', eligibility: '需設籍台北市', exertion: '輕鬆',
+    seats: '尚有 5 名', companions: 2, tags: ['你符合資格', '有電梯', '全程有座位'],
+    fit: '你的戶籍資料符合。場地有電梯與座位，從捷運站步行約 8 分鐘。',
+    activity: '坐著唱歌，可自由休息', access: '2 樓，有電梯、無門檻廁所', bring: '身分證、飲用水',
+    deadline: '8 月 18 日 12:00', rule: '現場出示證件', weather: '室內活動，照常舉行', cancel: '活動前 3 小時可取消', updated: '2026/8/16 16:20'
+  },
+  {
+    id: 'museum', title: '美術館慢慢看導覽', category: '展覽・藝文', organizer: '城北美術館（示意）',
+    image: 'assets/activity-museum.jpg', date: '8 月 19 日・週三', time: '13:30–15:00', location: '圓山藝文館',
+    transit: '圓山站・步行 9 分鐘', price: '65+ 免費', originalPrice: '原價 NT$80', eligibility: '65 歲以上免費',
+    exertion: '普通', seats: '尚有 12 名', companions: 4, tags: ['室內', '有座椅', '敬老優惠'],
+    fit: '你符合 65+ 免費資格。室內有座椅，從圓山站步行約 9 分鐘。',
+    activity: '館內步行約 50 分鐘，可中途坐下', access: '全館有電梯與無障礙廁所', bring: '身分證或敬老卡',
+    deadline: '8 月 19 日 10:00', rule: '現場出示證件；不可與團體票併用', weather: '室內活動，照常舉行', cancel: '開始前皆可取消', updated: '2026/8/17 08:30'
+  },
+  {
+    id: 'fraud-class', title: '社區手機防詐小教室', category: '學習・課程', organizer: '大安社區大學（示意）',
+    image: 'assets/activity-singalong.jpg', date: '8 月 21 日・週五', time: '10:00–11:30', location: '大安社區教室',
+    transit: '大安站・步行 4 分鐘', price: '免費', eligibility: '60 歲以上', exertion: '輕鬆', seats: '尚有 6 名', companions: 1,
+    tags: ['室內', '有座位', '捷運近'], fit: '免費、全程有座位，離大安站只要步行約 4 分鐘。', activity: '全程坐席', access: '一樓無門檻', bring: '自己的手機', deadline: '8 月 20 日', rule: '電話或線上報名', weather: '照常舉行', cancel: '請提前通知', updated: '2026/8/15'
+  },
+  {
+    id: 'river-walk', title: '河濱晨間健走團', category: '散步・運動', organizer: '河濱好朋友（示意）',
+    image: 'assets/activity-photo-walk.jpg', date: '8 月 22 日・週六', time: '08:00–09:20', location: '大佳河濱公園',
+    transit: '圓山站轉公車・步行 12 分鐘', price: '免費', eligibility: '不限資格', exertion: '普通', seats: '尚有 10 名', companions: 5,
+    tags: ['戶外', '團體同行'], fit: '免費且有帶隊者，但步行距離超過你設定的 10 分鐘。', activity: '健走約 60 分鐘', access: '平坦步道，休息座位有限', bring: '帽子、飲用水', deadline: '8 月 21 日', rule: '線上報名', weather: '雨天取消', cancel: '活動前可取消', updated: '2026/8/14'
+  },
+  {
+    id: 'library-volunteer', title: '圖書館故事志工說明會', category: '志工・學習', organizer: '市立圖書館（示意）',
+    image: 'assets/activity-museum.jpg', date: '8 月 24 日・週一', time: '14:30–16:00', location: '總圖多功能室',
+    transit: '大安森林公園站・步行 7 分鐘', price: '免費', eligibility: '不限資格', exertion: '輕鬆', seats: '尚有 16 名', companions: 2,
+    tags: ['室內', '有座位', '志工'], fit: '離你常活動的地區近，全程有座位。', activity: '全程坐席', access: '有電梯與無障礙廁所', bring: '筆', deadline: '8 月 23 日', rule: '線上報名', weather: '照常舉行', cancel: '活動前可取消', updated: '2026/8/13'
+  }
+];
+
+const promotions = [
+  { id: 'venue-free', title: '市立場館 65+ 免費入場', provider: '台北市文化場館（示意）', emoji: '🏛️', original: 'NT$80', price: '免費', eligibility: '你符合資格', match: 'eligible', ends: '2026/12/31', urgency: '長期適用', method: '現場出示證件，不需預約', transit: '多個捷運沿線場館', image: 'assets/activity-museum.jpg', detailId: 'museum', updated: '2026/8/17 08:30' },
+  { id: 'phone-class', title: '社區手機課程免費名額', provider: '大安社區大學（示意）', emoji: '📱', original: 'NT$600', price: '60+ 免費', eligibility: '你符合資格', match: 'eligible', ends: '本週五截止', urgency: '剩 4 天', method: '線上報名・需台北市民', transit: '大安站步行 4 分鐘', image: 'assets/activity-singalong.jpg', detailId: 'fraud-class', updated: '2026/8/16 15:00' },
+  { id: 'tea', title: '平日下午茶敬老組合', provider: '暖日茶房（合作示意）', emoji: '🍵', original: 'NT$320', price: 'NT$260', eligibility: '你符合資格', match: 'eligible', ends: '2026/9/30', urgency: '合作優惠', method: '14:00–17:00 現場出示敬老卡', transit: '信義安和站步行 5 分鐘', image: 'assets/activity-photo-walk.jpg', detailId: 'singalong', updated: '2026/8/15 10:00', sponsor: true },
+  { id: 'exhibition', title: '捷運沿線展覽敬老票', provider: '城北展覽館（示意）', emoji: '🎨', original: 'NT$350', price: 'NT$175', eligibility: '你符合 65+ 資格', match: 'eligible', ends: '2026/8/31', urgency: '剩 14 天', method: '現場出示證件', transit: '圓山站步行 9 分鐘', image: 'assets/activity-museum.jpg', detailId: 'museum', updated: '2026/8/17 08:30' }
+];
+
+const defaultState = {
+  screen: 'welcome', onboardingStep: 1, onboarded: false,
+  prefs: { areas: ['大安區'], interests: ['散步', '展覽'], mobility: ['少樓梯', '步行 10 分鐘內'] },
+  bookmarks: [], registered: false, companionJoined: false, regStep: 1, consent: false,
+  selectedActivity: 'photo-walk', exploreTab: 'all', scheduleTab: 'upcoming',
+  voiceStatus: 'idle', scanCase: 'risk', scanStage: 'input', scanStep: 0,
+  familyRecommend: true, familySafeNotify: false, afterEventNotify: false
+};
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('leban-prototype-state') || '{}');
+    return { ...defaultState, ...saved, prefs: { ...defaultState.prefs, ...(saved.prefs || {}) }, screen: saved.onboarded ? 'home' : 'welcome' };
+  } catch { return { ...defaultState }; }
+}
+
+let state = loadState();
+let timers = [];
+
+function persist() {
+  const { screen, voiceStatus, scanStage, scanStep, ...saved } = state;
+  localStorage.setItem('leban-prototype-state', JSON.stringify(saved));
+}
+
+function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+function scrollTop() {
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  app.scrollTop = 0;
+}
+
+function go(screen, updates = {}) {
+  clearTimers();
+  state = { ...state, ...updates, screen };
+  render();
+  scrollTop();
+}
+
+function getActivity(id = state.selectedActivity) { return activities.find(item => item.id === id) || activities[0]; }
+function isSaved(id) { return state.bookmarks.includes(id); }
+
+function topbar(title, back = '', help = true) {
+  return `<header class="topbar">
+    <div class="topbar-side">${back ? `<button class="icon-btn" data-action="go" data-to="${back}" aria-label="返回">${icon('back')}</button>` : `<span class="brand-mark small" aria-hidden="true"></span>`}</div>
+    <div class="topbar-title">${title}</div>
+    <div class="topbar-side">${help ? `<button class="icon-btn" data-action="help" aria-label="需要幫忙">${icon('help')}</button>` : ''}</div>
+  </header>`;
+}
+
+function bottomNav(active) {
+  const items = [
+    ['home', '首頁', 'home'], ['explore', '活動優惠', 'search'], ['safety', '安心查', 'shield'], ['schedule', '行程', 'calendar'], ['profile', '我的', 'user']
+  ];
+  return `<nav class="bottom-nav" aria-label="主要導覽">${items.map(([to, label, ico]) => `
+    <button class="nav-item ${active === to ? 'active' : ''}" data-action="go" data-to="${to}" ${active === to ? 'aria-current="page"' : ''}>
+      ${state.registered && to === 'schedule' ? '<span class="nav-dot" aria-hidden="true"></span>' : ''}${icon(ico)}<span>${label}</span>
+    </button>`).join('')}</nav>`;
+}
+
+function demoRibbon() { return `<div class="demo-ribbon">${icon('info', 'sm')} Prototype 示意資料</div>`; }
+
+function activityCard(activity, compact = false) {
+  return `<article class="card activity-card ${activity.id === 'museum' ? 'museum-card' : ''}">
+    <div class="activity-image-wrap">
+      <img src="${activity.image}" alt="${activity.title}活動情境示意照" />
+      <span class="image-badge">${activity.price}</span>
+      <button class="save-btn ${isSaved(activity.id) ? 'saved' : ''}" data-action="save" data-id="${activity.id}" aria-label="${isSaved(activity.id) ? '取消收藏' : '收藏'}${activity.title}">${icon(isSaved(activity.id) ? 'heartFill' : 'heart')}</button>
+    </div>
+    <div class="activity-body">
+      <div class="eyebrow">${activity.category}</div>
+      <h2>${activity.title}</h2>
+      <div class="activity-meta">
+        <div class="meta-row">${icon('clock', 'sm')}<span><strong>${activity.date}</strong><br>${activity.time}</span></div>
+        <div class="meta-row">${icon('pin', 'sm')}<span>${activity.location}<br>${activity.transit}</span></div>
+        ${compact ? '' : `<div class="meta-row">${icon('walk', 'sm')}<span>活動量：${activity.exertion}・${activity.seats}</span></div>`}
+      </div>
+      <div class="price-row"><span class="price">${activity.price}</span>${activity.originalPrice ? `<span class="original-price">${activity.originalPrice}</span>` : ''}</div>
+      <div class="tags">${activity.tags.slice(0, 3).map(tag => `<span class="tag">${tag}</span>`).join('')}</div>
+      <div class="card-footer">
+        <span class="companion-count">${icon('users', 'sm')} ${activity.companions} 人想同行</span>
+        <button class="btn btn-primary btn-sm" data-action="detail" data-id="${activity.id}">查看活動</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+function promoCard(promo) {
+  return `<article class="card activity-card">
+    <div class="activity-image-wrap">
+      <img src="${promo.image}" alt="${promo.title}情境示意照" />
+      <span class="image-badge">${promo.sponsor ? '合作優惠' : promo.urgency}</span>
+    </div>
+    <div class="activity-body">
+      <div class="eyebrow">${promo.provider}</div>
+      <h2>${promo.title}</h2>
+      <div class="price-row"><span class="original-price">原價 ${promo.original}</span><span class="price">${promo.price}</span></div>
+      <div class="tags"><span class="pill">✓ ${promo.eligibility}</span><span class="pill amber">期限：${promo.ends}</span></div>
+      <div class="activity-meta">
+        <div class="meta-row">${icon('ticket', 'sm')}<span>${promo.method}</span></div>
+        <div class="meta-row">${icon('pin', 'sm')}<span>${promo.transit}</span></div>
+      </div>
+      <div class="card-footer"><span class="small muted">最後確認 ${promo.updated}</span><button class="btn btn-primary btn-sm" data-action="detail" data-id="${promo.detailId}">查看詳情</button></div>
+    </div>
+  </article>`;
+}
+
+function renderWelcome() {
+  return `<main class="welcome">
+    <div class="brand-lockup"><span class="brand-mark"></span>樂伴</div>
+    <div class="welcome-visual">
+      <img src="assets/activity-photo-walk.jpg" alt="三位熟齡朋友在公園一起用手機拍照" />
+      <div class="welcome-badge">找喜歡的活動，也把每一步看清楚</div>
+    </div>
+    <p class="eyebrow">一起出門，剛剛好</p>
+    <h1>想去哪裡走走？<br>說給我聽就好。</h1>
+    <div class="value-list" aria-label="樂伴提供的功能">
+      <div class="value-item"><span>⌕</span><span>找活動優惠</span></div>
+      <div class="value-item"><span>✓</span><span>看懂報名</span></div>
+      <div class="value-item"><span>☺</span><span>有人一起去</span></div>
+      <div class="value-item"><span>♢</span><span>可疑訊息安心查</span></div>
+    </div>
+    <div class="welcome-actions">
+      <button class="btn btn-primary btn-block" data-action="start-onboarding">開始設定</button>
+      <button class="btn btn-ghost btn-block" data-action="skip-onboarding">我先逛逛</button>
+    </div>
+  </main>`;
+}
+
+const onboardingContent = {
+  1: { title: '平常喜歡去哪一帶？', copy: '先選一個常活動的地區，之後也能再改。', group: 'areas', choices: [['大安區', '📍'], ['信義區', '🏙️'], ['捷運紅線沿線', '🚇'], ['其他地區', '＋']] },
+  2: { title: '你對什麼有興趣？', copy: '可以多選，我們會讓推薦更貼近你。', group: 'interests', choices: [['散步', '🌿'], ['展覽', '🎨'], ['唱歌', '🎤'], ['課程', '📖'], ['志工', '🙌'], ['聚餐', '🍲']] },
+  3: { title: '怎樣走起來比較舒服？', copy: '只會用來整理適合的活動，不會代替你決定。', group: 'mobility', choices: [['少樓梯', '↗'], ['步行 10 分鐘內', '👟'], ['需要座位', '🪑'], ['其他', '＋']] }
+};
+
+function renderOnboarding() {
+  const content = onboardingContent[state.onboardingStep];
+  return `<main class="screen no-nav">
+    ${topbar('快速設定', state.onboardingStep > 1 ? 'onboarding-back' : 'welcome', false)}
+    <div class="progress-wrap">
+      <div class="progress-meta"><span>只問最需要的</span><span>${state.onboardingStep} / 3</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${state.onboardingStep / 3 * 100}%"></div></div>
+    </div>
+    <p class="eyebrow">第 ${state.onboardingStep} 步</p>
+    <h1>${content.title}</h1>
+    <p class="muted">${content.copy}</p>
+    <div class="choice-grid ${state.onboardingStep === 2 ? 'two' : ''}">
+      ${content.choices.map(([value, emoji]) => `<button class="choice-card ${(state.prefs[content.group] || []).includes(value) ? 'selected' : ''}" data-action="toggle-pref" data-group="${content.group}" data-value="${value}" aria-pressed="${(state.prefs[content.group] || []).includes(value)}"><span class="choice-emoji">${emoji}</span><span>${value}</span></button>`).join('')}
+    </div>
+    <div class="button-stack" style="margin-top:28px">
+      <button class="btn btn-primary btn-block" data-action="onboarding-next">${state.onboardingStep === 3 ? '完成設定' : '下一步'}</button>
+      <button class="btn btn-ghost btn-block" data-action="onboarding-next">稍後再說</button>
+    </div>
+  </main>`;
+}
+
+function nextTripCard() {
+  if (!state.registered) return '';
+  return `<div class="card card-pad schedule-card">
+    <div class="tags"><span class="pill coral">下一個行程</span><span class="pill">示範報名完成</span></div>
+    <div class="schedule-date" style="margin-top:13px">
+      <div class="date-block"><span>週三</span><strong>19</strong></div>
+      <div><h2>銀髮手機攝影散步</h2><span class="small muted">14:20 集合・大安森林公園站</span></div>
+    </div>
+    <button class="btn btn-outline btn-block" data-action="go" data-to="schedule">查看集合與提醒</button>
+  </div>`;
+}
+
+function renderHome() {
+  return `<main class="screen">
+    <header class="home-header">
+      <div><div class="brand-lockup"><span class="brand-mark small"></span>樂伴</div><h1>秀英，下午好</h1></div>
+      <button class="avatar" data-action="go" data-to="profile" aria-label="前往我的設定">秀英</button>
+    </header>
+    <button class="search-box" data-action="voice" aria-label="用語音或文字找活動">
+      ${icon('search')}<span>想找什麼活動或優惠？</span><span class="mic-orb">${icon('mic')}</span>
+    </button>
+    <div class="task-grid">
+      <button class="task-card activity" data-action="voice"><span class="task-icon">${icon('camera')}</span><h2>找活動優惠</h2><p>說出時間、預算與體力需求</p></button>
+      <button class="task-card safety" data-action="go" data-to="safety"><span class="task-icon">${icon('shield')}</span><h2>安心查訊息</h2><p>貼文字、網址或放入截圖</p></button>
+    </div>
+    <div class="quick-prompts" aria-label="快速搜尋句型">
+      ${['今天附近有什麼？', '找免費或敬老優惠', '不要走太多路'].map(text => `<button class="prompt-chip" data-action="quick-search">${text}</button>`).join('')}
+    </div>
+    ${state.registered ? `<div class="section-title"><h2>下一個行程</h2></div>${nextTripCard()}` : ''}
+    <div class="section-title"><h2>本週優惠</h2><button class="btn btn-ghost btn-sm" data-action="go" data-to="explore">看全部</button></div>
+    <div class="mini-promo"><div class="mini-visual museum">🏛️</div><div><h3>市立場館 65+ 免費</h3><p><strong>你符合資格</strong>・現場出示證件</p></div>${icon('arrow')}</div>
+    <div class="mini-promo"><div class="mini-visual class">📱</div><div><h3>手機課程免費名額</h3><p><strong>本週五截止</strong>・剩 6 名</p></div>${icon('arrow')}</div>
+    <div class="section-title"><h2>為你挑的</h2><span class="small muted">共 3 個</span></div>
+    ${activities.slice(0, 3).map(item => activityCard(item, true)).join('')}
+    <div class="notice notice-safe" style="margin-top:18px">${icon('shield')}<div><strong>平台不會請你私下匯款</strong><br><span class="small">收到可疑訊息？<button class="btn btn-ghost btn-sm" style="padding-left:0" data-action="go" data-to="safety">立即查查看</button></span></div></div>
+    ${bottomNav('home')}
+  </main>`;
+}
+
+function renderVoice() {
+  const recognized = state.voiceStatus === 'recognized';
+  return `<main class="voice-screen">
+    <div class="back-row"><button class="icon-btn" data-action="go" data-to="home" aria-label="返回首頁">${icon('back')}</button></div>
+    <div class="voice-content">
+      <div class="voice-orb ${recognized ? '' : 'listening'}">${icon(recognized ? 'check' : 'mic', 'lg')}</div>
+      <p class="eyebrow">${recognized ? '我聽懂了' : '語音找活動'}</p>
+      <h1>${recognized ? '這些條件對嗎？' : '請說，我在聽'}</h1>
+      ${recognized ? `
+        <div class="transcript">「這個星期三下午，有沒有免費、不要走太多路的活動？」<button class="btn btn-ghost btn-sm" data-action="toast" data-message="文字可以修改；Prototype 先使用示範句子。">${icon('edit', 'sm')} 修改</button></div>
+        <div class="conditions"><span class="pill">星期三下午</span><span class="pill">免費</span><span class="pill">步行少</span><span class="pill">大安區附近</span></div>
+        <p class="muted" style="margin-top:24px">我找到 3 個適合的活動，先從最符合的開始。</p>
+      ` : '<p class="muted">試著說出時間、地點、預算和走路需求。</p>'}
+    </div>
+    <div class="button-stack" style="width:100%">
+      ${recognized ? '<button class="btn btn-primary btn-block" data-action="go" data-to="results">看看推薦</button>' : '<button class="btn btn-outline btn-block" data-action="voice-recognize">停止</button>'}
+      <button class="btn btn-ghost btn-block" data-action="voice-type">改用打字</button>
+    </div>
+  </main>`;
+}
+
+function renderResults() {
+  return `<main class="screen">
+    ${topbar('為你找到 3 個', 'home')}
+    <div class="result-summary"><div class="tags" style="margin-bottom:10px"><span class="pill">週三下午</span><span class="pill">免費</span><span class="pill">步行少</span></div><p>這 3 個都在星期三下午、免費，而且從捷運站步行 10 分鐘內。</p></div>
+    ${demoRibbon()}
+    ${activities.slice(0, 3).map(item => activityCard(item)).join('')}
+    <div class="result-actions"><button class="btn btn-outline" data-action="shuffle">換一批</button><button class="btn btn-secondary" data-action="voice-type">調整條件</button></div>
+    ${bottomNav('explore')}
+  </main>`;
+}
+
+function renderExplore() {
+  let list;
+  if (state.exploreTab === 'free') list = [activities[0], activities[1], activities[3]];
+  else if (state.exploreTab === 'senior') list = promotions.filter(item => ['venue-free', 'exhibition', 'tea'].includes(item.id));
+  else if (state.exploreTab === 'limited') list = promotions.filter(item => ['phone-class', 'exhibition'].includes(item.id));
+  else list = [activities[0], promotions[0], promotions[1], activities[2]];
+  return `<main class="screen">
+    ${topbar('活動與優惠')}
+    <div class="list-header">
+      <h1>找到真正適合你的選擇</h1>
+      <p class="muted">先看資格、期限、交通，再決定。</p>
+      <div class="search-compact">${icon('search')}<input aria-label="搜尋活動或優惠" placeholder="想找哪一種優惠？" /><button class="icon-btn" data-action="voice" aria-label="用語音搜尋">${icon('mic')}</button></div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="活動優惠分類">
+      ${[['all','全部'],['free','免費活動'],['senior','敬老優惠'],['limited','限時優惠']].map(([id,label]) => `<button class="tab ${state.exploreTab === id ? 'active' : ''}" data-action="explore-tab" data-tab="${id}" role="tab" aria-selected="${state.exploreTab === id}">${label}</button>`).join('')}
+    </div>
+    <div class="quick-prompts" style="margin-bottom:14px"><span class="prompt-chip">✓ 60+</span><span class="prompt-chip">✓ 65+</span><span class="prompt-chip">✓ 台北市民</span><span class="prompt-chip">捷運可到</span></div>
+    <div class="filter-row"><span class="filter-summary">找到 ${list.length} 個適用選擇</span><button class="select-button" data-action="toast" data-message="目前依照「最適合我」排序。">最適合我⌄</button></div>
+    ${demoRibbon()}
+    ${list.map(item => item.provider ? promoCard(item) : activityCard(item)).join('')}
+    ${bottomNav('explore')}
+  </main>`;
+}
+
+function renderDetail() {
+  const a = getActivity();
+  const canRegister = a.id === 'photo-walk' || a.id === 'singalong' || a.id === 'museum';
+  return `<main class="screen has-cta">
+    ${topbar('活動詳情', state.fromScreen || 'results')}
+    <div class="hero-image"><img src="${a.image}" alt="${a.title}活動情境示意照"><button class="save-btn ${isSaved(a.id) ? 'saved' : ''}" data-action="save" data-id="${a.id}" aria-label="${isSaved(a.id) ? '取消收藏' : '收藏'}">${icon(isSaved(a.id) ? 'heartFill' : 'heart')}</button></div>
+    ${demoRibbon()}
+    <p class="eyebrow">${a.category}</p>
+    <h1 class="detail-title">${a.title}</h1>
+    <p class="organizer">主辦單位：${a.organizer}</p>
+    <div class="price-row"><span class="price">${a.price}</span>${a.originalPrice ? `<span class="original-price">${a.originalPrice}</span>` : ''}<span class="pill">✓ ${a.eligibility}</span></div>
+    <div class="card card-pad">
+      <div class="activity-meta">
+        <div class="meta-row">${icon('clock', 'sm')}<span><strong>${a.date}・${a.time}</strong><br>報名截止：${a.deadline}</span></div>
+        <div class="meta-row">${icon('pin', 'sm')}<span><strong>${a.location}</strong><br>${a.transit}</span></div>
+        <div class="meta-row">${icon('walk', 'sm')}<span>活動量：${a.exertion}・${a.seats}</span></div>
+      </div>
+    </div>
+    <div class="fit-box"><h3>${icon('check')} 為什麼適合你</h3><p>${a.fit}</p></div>
+    <section class="detail-section"><h2>參加前，先看這些</h2><div class="detail-list">
+      <div class="detail-item"><span class="detail-item-icon">${icon('ticket','sm')}</span><div><strong>資格與優惠方式</strong><p>${a.eligibility}。${a.rule}。</p></div></div>
+      <div class="detail-item"><span class="detail-item-icon">${icon('pin','sm')}</span><div><strong>交通與場地</strong><p>${a.transit}。${a.access}。</p></div></div>
+      <div class="detail-item"><span class="detail-item-icon">${icon('walk','sm')}</span><div><strong>活動量</strong><p>${a.activity}。</p></div></div>
+      <div class="detail-item"><span class="detail-item-icon">${icon('calendar','sm')}</span><div><strong>要帶什麼</strong><p>${a.bring}。</p></div></div>
+      <div class="detail-item"><span class="detail-item-icon">${icon('info','sm')}</span><div><strong>取消與下雨規則</strong><p>${a.cancel}。${a.weather}。</p></div></div>
+    </div></section>
+    <section class="detail-section"><h2>想有人一起去？</h2><div class="soft-card"><strong>${a.companions} 人有興趣同行</strong><p class="small" style="margin:5px 0 0">完成報名後再決定。小組在公開場所集合，不會公開電話或住址。</p></div></section>
+    <section class="detail-section"><h2>資料來源</h2><div class="source-card"><strong>主辦單位官方活動頁（Prototype 示意）</strong><p>最後確認：${a.updated}</p><p>資訊完整度：已提供資格、交通、費用與取消規則</p><button class="btn btn-ghost btn-sm" data-action="official">${icon('external','sm')} 查看官方來源</button></div></section>
+    <div class="sticky-cta"><button class="btn btn-outline" data-action="share">${icon('share')}<span class="tiny">分享</span></button><button class="btn btn-primary" data-action="register" ${canRegister ? '' : 'disabled'}>${canRegister ? '開始報名' : '目前無法報名'}</button></div>
+    ${bottomNav('explore')}
+  </main>`;
+}
+
+function regProgress() {
+  return `<div class="step-dots" aria-label="報名進度">${[1,2,3].map(n => `<span class="step-dot ${n <= state.regStep ? 'active' : ''}"></span>`).join('')}</div>`;
+}
+
+function renderRegistration() {
+  const a = getActivity();
+  let content = '';
+  if (state.regStep === 1) content = `<p class="eyebrow">步驟 1・資格確認</p><h1>你的資料符合</h1><p class="muted">這場活動限 60 歲以上，且不限戶籍。</p><div class="card card-pad confirm-grid"><div class="field-row"><span>活動資格</span><strong>${a.eligibility}</strong></div><div class="field-row"><span>你的示意資料</span><strong>68 歲・台北市</strong></div><div class="field-row"><span>確認結果</span><strong style="color:var(--teal)">✓ 符合</strong></div></div>`;
+  if (state.regStep === 2) content = `<p class="eyebrow">步驟 2・資料確認</p><h1>請看看資料對不對</h1><p class="muted">送出前都還能返回修改。</p><div class="card card-pad confirm-grid"><div class="field-row"><span>姓名</span><strong>林秀英</strong></div><div class="field-row"><span>手機</span><strong>09•• ••• 123</strong></div><div class="field-row"><span>出生年份</span><strong>1958</strong></div><div class="field-row"><span>緊急聯絡人</span><strong>不填（選填）</strong></div></div><button class="btn btn-ghost btn-sm" data-action="privacy">查看個資使用說明</button>`;
+  if (state.regStep === 3) content = `<p class="eyebrow">步驟 3・送出前確認</p><h1>最後確認一次</h1><div class="card card-pad"><h2>${a.title}</h2><div class="activity-meta"><div class="meta-row">${icon('clock','sm')}<span>${a.date}<br>${a.time}</span></div><div class="meta-row">${icon('ticket','sm')}<span>${a.price}・${a.cancel}</span></div></div></div><label class="checkbox-row" style="margin-top:14px"><input id="reg-consent" type="checkbox" ${state.consent ? 'checked' : ''}><span>我確認以上資料正確，也了解這是示範報名。</span></label>`;
+  return `<main class="screen no-nav">
+    ${topbar('AI 報名協助', 'detail')}
+    <div class="step-header">${regProgress()}${demoRibbon()}</div>
+    <div class="notice notice-demo">${icon('info')}<span>這是示範報名，不會將資料送給主辦單位。</span></div>
+    <div style="margin-top:22px">${content}</div>
+    <div class="button-stack" style="margin-top:26px">
+      <button class="btn btn-primary btn-block" data-action="reg-next" ${state.regStep === 3 && !state.consent ? 'disabled' : ''}>${state.regStep === 3 ? '確認送出報名' : '確認，下一步'}</button>
+      ${state.regStep > 1 ? '<button class="btn btn-ghost btn-block" data-action="reg-back">返回修改</button>' : ''}
+    </div>
+  </main>`;
+}
+
+function renderSuccess() {
+  return `<main class="screen no-nav">
+    ${topbar('示範報名完成', '', false)}
+    <div class="success-hero"><div class="success-icon">${icon('check','lg')}</div><p class="eyebrow">資料沒有送到真實主辦單位</p><h1>報名完成</h1><p class="muted">接下來，把集合和提醒準備好。</p></div>
+    <div class="card card-pad schedule-card"><div class="schedule-date"><div class="date-block"><span>週三</span><strong>19</strong></div><div><h2>銀髮手機攝影散步</h2><span class="small muted">15:00–16:30</span></div></div><div class="activity-meta"><div class="meta-row">${icon('clock','sm')}<span>14:50 前報到</span></div><div class="meta-row">${icon('calendar','sm')}<span>帶手機、身分證、飲用水</span></div><div class="meta-row">${icon('bell','sm')}<span>前一天上午 9:00 提醒你</span></div></div></div>
+    <div class="soft-card" style="margin-top:16px"><h2>想找幾個人一起去嗎？</h2><p>4 人小組、公開場所集合，成員皆完成基本示意驗證。</p><div class="tags"><span class="pill">公開集合</span><span class="pill">不分享電話</span><span class="pill">隨時退出</span></div></div>
+    <div class="button-stack" style="margin-top:18px"><button class="btn btn-primary btn-block" data-action="go" data-to="companion">看看同行小組</button><button class="btn btn-ghost btn-block" data-action="go" data-to="schedule">我自己去</button></div>
+  </main>`;
+}
+
+function renderCompanion() {
+  if (state.companionJoined) return `<main class="screen no-nav">${topbar('同行小組', 'schedule')}<div style="padding-top:20px">${demoRibbon()}<div class="notice notice-safe">${icon('check')}<span><strong>你已加入這一組</strong><br>只分享名字、頭像與共同興趣。</span></div><div class="card card-pad" style="margin-top:14px"><h2>週三攝影散步｜4 人同行</h2><div class="meta-row">${icon('pin','sm')}<span><strong>大安森林公園站 5 號出口</strong><br>14:20 集合</span></div></div><div class="section-title"><h2>傳一句話給大家</h2></div><div class="message-options">${['大家好，星期三見！','我會搭捷運過去。','我可能會慢慢走。'].map(text => `<button class="message-option" data-action="send-message">${text}</button>`).join('')}</div><button class="btn btn-primary btn-block" style="margin-top:22px" data-action="go" data-to="schedule">查看我的行程</button></div></main>`;
+  return `<main class="screen no-nav">
+    ${topbar('同行小組', 'success')}
+    <div style="padding-top:20px">${demoRibbon()}<p class="eyebrow">公開小組・還有 1 個位置</p><h1>週三攝影散步｜4 人同行</h1><div class="soft-card"><div class="meta-row">${icon('pin','sm')}<span><strong>大安森林公園站 5 號出口</strong><br>8 月 19 日 14:20 集合</span></div><div class="meta-row" style="margin-top:11px">${icon('walk','sm')}<span>慢慢走、沿途會休息</span></div></div>
+    <div class="section-title"><h2>一起去的成員</h2></div><div class="member-list">
+      <div class="member"><div class="member-avatar">美玲</div><div class="member-copy"><strong>美玲・65–69 歲</strong><p>攝影、散步・✓ 基本驗證</p></div><span class="host-badge">主持人<br>同行 8 次</span></div>
+      <div class="member"><div class="member-avatar">阿德</div><div class="member-copy"><strong>阿德・70–74 歲</strong><p>公園、手機攝影・✓ 基本驗證</p></div></div>
+      <div class="member"><div class="member-avatar">玉蘭</div><div class="member-copy"><strong>玉蘭・65–69 歲</strong><p>散步、展覽・✓ 基本驗證</p></div></div>
+    </div>
+    <div class="notice notice-safe">${icon('shield')}<span><strong>同行安全原則</strong><br>不私下匯款、不臨時改到私人場所，可以隨時退出或檢舉。</span></div>
+    <div class="card card-pad" style="margin-top:14px"><h2>加入後分享的資料</h2><p class="small">只分享名字、頭像與共同興趣。不分享電話、住址或即時位置。</p><label class="checkbox-row"><input id="companion-consent" type="checkbox"><span>我知道可以隨時退出或檢舉。</span></label></div>
+    <button id="join-companion" class="btn btn-primary btn-block" style="margin-top:18px" data-action="join-companion" disabled>加入這一組</button><button class="btn btn-ghost btn-block" data-action="go" data-to="schedule">我先自己去</button></div>
+  </main>`;
+}
+
+function renderSchedule() {
+  const savedActivities = activities.filter(item => isSaved(item.id));
+  let content = '';
+  if (state.scheduleTab === 'saved') {
+    content = savedActivities.length ? savedActivities.map(item => activityCard(item, true)).join('') : `<div class="empty-state"><div class="empty-icon">${icon('heart','lg')}</div><h2>還沒有收藏活動</h2><p class="muted">看到喜歡的活動時，按下愛心就會放在這裡。</p><button class="btn btn-primary" data-action="go" data-to="explore">去看看活動</button></div>`;
+  } else if (state.scheduleTab === 'past') {
+    content = `<div class="empty-state"><div class="empty-icon">${icon('calendar','lg')}</div><h2>還沒有結束的行程</h2><p class="muted">參加過的活動之後會整理在這裡。</p></div>`;
+  } else if (!state.registered) {
+    content = `<div class="empty-state"><div class="empty-icon">${icon('calendar','lg')}</div><h2>還沒有即將參加的活動</h2><p class="muted">找到喜歡的活動後，可以在這裡看集合與提醒。</p><button class="btn btn-primary" data-action="voice">開始找活動</button></div>`;
+  } else {
+    content = `<article class="card card-pad schedule-card">
+      <div class="tags"><span class="pill">✓ 示範報名完成</span><span class="pill coral">還有 2 天</span></div>
+      <div class="schedule-date" style="margin-top:15px"><div class="date-block"><span>週三</span><strong>19</strong></div><div><h2>銀髮手機攝影散步</h2><span class="small muted">15:00–16:30・大安森林公園</span></div></div>
+      <div class="timeline">
+        <div class="timeline-item"><strong>14:20 集合</strong><p>大安森林公園站 5 號出口${state.companionJoined ? '・同行小組' : ''}</p></div>
+        <div class="timeline-item"><strong>14:50 前報到</strong><p>公園服務中心前</p></div>
+        <div class="timeline-item"><strong>15:00 活動開始</strong><p>請帶手機、身分證、飲用水</p></div>
+      </div>
+      <div class="notice notice-safe" style="margin-top:14px">${icon('bell')}<span>前一天上午 9:00 提醒你</span></div>
+      <div class="button-stack" style="margin-top:14px"><button class="btn btn-primary btn-block" data-action="detail" data-id="photo-walk">查看活動</button>${state.companionJoined ? '<button class="btn btn-secondary btn-block" data-action="go" data-to="companion">查看同行小組</button>' : '<button class="btn btn-secondary btn-block" data-action="go" data-to="companion">看看同行小組</button>'}<button class="btn btn-ghost btn-block" data-action="cancel-registration">取消示範報名</button></div>
+    </article>`;
+  }
+  return `<main class="screen">
+    ${topbar('我的行程')}
+    <div class="list-header"><h1>要出門的事，都在這裡</h1><p class="muted">集合、攜帶物和提醒一次看清楚。</p></div>
+    <div class="tabs" role="tablist">${[['upcoming','即將參加'],['past','已結束'],['saved','收藏']].map(([id,label]) => `<button class="tab ${state.scheduleTab === id ? 'active' : ''}" data-action="schedule-tab" data-tab="${id}" role="tab" aria-selected="${state.scheduleTab === id}">${label}${id === 'saved' && savedActivities.length ? ` ${savedActivities.length}` : ''}</button>`).join('')}</div>
+    ${demoRibbon()}${content}${bottomNav('schedule')}
+  </main>`;
+}
+
+const scanCases = {
+  risk: {
+    label: '補助登記', title: '這則訊息有 3 個需要留意的風險訊號', tone: 'high',
+    text: '【最後通知】政府敬老補助今天截止！請立即點 bit.ly/樂齡補助，輸入身分證與銀行帳號，逾期不補發。',
+    summary: '先不要點連結或提供資料。', factStatus: '部分資訊可確認',
+    factTitle: '官方未公告透過短網址登記這項補助', factMeta: '台北市社會局（Prototype 示意）・2026/8/16',
+    factCopy: '目前可找到的官方公告沒有這項登記方式。這不等於單靠 AI 宣布訊息真假。',
+    signals: [
+      ['使用短網址', '短網址看不出真正網站。政府申辦頁通常會使用可辨認的官方網域。'],
+      ['要求今天內完成', '刻意製造時間壓力，容易讓人來不及向官方確認。'],
+      ['索取銀行與身分資料', '一般補助不會用陌生連結一次索取完整的銀行與身分資料。']
+    ]
+  },
+  sourced: {
+    label: '健康傳言', title: '這則訊息已有可信來源的查核結果', tone: 'neutral',
+    text: '群組轉傳：每天喝大量鹽水可以預防所有流感，醫師都不願意告訴你，快轉給家人。',
+    summary: '查核資料指出這項說法缺乏根據，請查看原始來源。', factStatus: '已有查核結果',
+    factTitle: '大量喝鹽水不能預防流感，且可能造成身體負擔', factMeta: '健康資訊查核中心（Prototype 示意）・2026/7/28',
+    factCopy: '查核來源引用公開衛教資料說明，沒有證據支持這種預防方式。此為情境示意，不構成醫療建議。',
+    signals: [['要求大量轉傳', '「快轉給所有人」是常見的未經查證訊息特徵。'], ['模糊權威說法', '只說「醫師」卻沒有姓名、機構或原始資料。']]
+  },
+  unknown: {
+    label: '不明轉傳', title: '目前無法確認這則訊息', tone: 'neutral',
+    text: '朋友轉傳：聽說下個月里民有一個新的補助，詳細辦法之後會公布，大家先準備資料。',
+    summary: '沒有足夠來源判斷真假，先不要急著轉傳或提供資料。', factStatus: '目前無法確認',
+    factTitle: '尚未找到可對應的官方公告或可信查核資料', factMeta: '最後查找（Prototype 示意）・2026/8/17',
+    factCopy: '訊息沒有說明補助名稱、主辦單位與原始網址，因此目前不能確認。',
+    signals: [['沒有原始來源', '訊息沒有提供補助正式名稱、發布單位或可核對的公告。']]
+  }
+};
+
+function renderSafety() {
+  return `<main class="screen">
+    ${topbar('安心查')}
+    <div class="list-header"><p class="eyebrow">不急著相信，也不用自己猜</p><h1>收到不確定的訊息？</h1><p class="muted">放進來看看有哪些風險訊號。</p></div>
+    ${demoRibbon()}
+    <div class="demo-cases" aria-label="選擇示範案例">${Object.entries(scanCases).map(([id,item]) => `<button class="case-btn ${state.scanCase === id ? 'selected' : ''}" data-action="scan-case" data-case="${id}"><span>${id === 'risk' ? '⚠️' : id === 'sourced' ? '🔎' : '❔'}</span><br>${item.label}</button>`).join('')}</div>
+    <div class="scan-methods">
+      <button class="upload-card" data-action="scan-input">${icon('upload','lg')}<strong>上傳截圖或照片</strong><span class="small muted">Prototype 會載入固定示意內容</span></button>
+      <button class="scan-method" data-action="scan-input"><span class="scan-icon">${icon('text')}</span><span><strong>貼上文字或網址</strong><span>複製 LINE 訊息後貼在這裡</span></span>${icon('arrow')}</button>
+      <button class="scan-method" data-action="scan-input"><span class="scan-icon">${icon('mic')}</span><span><strong>用說的告訴我</strong><span>簡單描述收到什麼</span></span>${icon('arrow')}</button>
+    </div>
+    <div class="soft-card coral-card" style="margin-top:18px"><h3>這些都可以查</h3><p class="small" style="margin:0">投資獲利、補助登記、帳號停用、親友借錢、健康偏方。</p></div>
+    <div class="notice notice-safe" style="margin-top:13px">${icon('lock')}<span>請先遮住身分證號、帳號、電話與住址。掃描紀錄預設只保留在本機。</span></div>
+    <button class="btn btn-ghost btn-block" data-action="toast" data-message="iPhone：同時按側邊鍵與音量增加鍵。Android：通常同時按電源鍵與音量降低鍵。">如何截圖？</button>
+    ${bottomNav('safety')}
+  </main>`;
+}
+
+function renderScanConfirm() {
+  const scan = scanCases[state.scanCase];
+  return `<main class="screen no-nav">
+    ${topbar('確認訊息內容', 'safety', false)}
+    <div class="list-header"><p class="eyebrow">系統讀到的內容</p><h1>請先看看有沒有讀錯</h1><p class="muted">這是固定的 Prototype 示意訊息。</p></div>
+    <div class="extracted-message">${scan.text}</div>
+    <button class="btn btn-ghost btn-sm" data-action="toast" data-message="Prototype 使用固定內容，正式版會讓你修改辨識錯誤。">${icon('edit','sm')} 修改文字</button>
+    <div class="notice notice-safe" style="margin-top:18px">${icon('shield')}<span>我們不會聯絡對方、不會開啟訊息中的連結，也不會自動轉傳給家人。</span></div>
+    <button class="btn btn-primary btn-block" style="margin-top:24px" data-action="start-scan">開始安心查</button>
+  </main>`;
+}
+
+function renderScanning() {
+  const labels = ['讀取內容', '比對風險訊號', '尋找查核來源'];
+  return `<main class="screen no-nav">
+    ${topbar('安心查分析中', '', false)}
+    <div class="list-header" style="text-align:center;padding-top:42px"><div class="voice-orb listening" style="width:86px;height:86px;margin:0 auto 30px">${icon('shield','lg')}</div><h1>正在幫你分開查清楚</h1><p class="muted">不會開啟訊息中的連結。</p></div>
+    <div class="scan-progress">${labels.map((label, index) => `<div class="scan-step ${index < state.scanStep ? 'done' : index === state.scanStep ? 'current' : ''}"><span class="scan-check">${index < state.scanStep ? icon('check','sm') : index + 1}</span><span>${label}</span></div>`).join('')}</div>
+    <button class="btn btn-ghost btn-block" data-action="cancel-scan">取消</button>
+  </main>`;
+}
+
+function renderSafetyResult() {
+  const scan = scanCases[state.scanCase];
+  const factClass = state.scanCase === 'risk' ? 'amber' : state.scanCase === 'sourced' ? '' : 'neutral';
+  return `<main class="screen">
+    ${topbar('安心查結果', 'safety')}
+    <div class="risk-summary ${scan.tone}"><span class="pill ${state.scanCase === 'risk' ? 'amber' : 'neutral'}">${state.scanCase === 'risk' ? '建議先停一下' : scan.factStatus}</span><h2 style="margin-top:10px">${scan.title}</h2><p>${scan.summary}</p></div>
+    ${demoRibbon()}
+    <section class="result-section"><div class="result-section-title"><span class="number-icon">1</span><h2 style="margin:0">詐騙風險訊號</h2></div>
+      ${scan.signals.map(([title,copy], index) => `<div class="accordion ${index === 0 ? 'open' : ''}"><button class="accordion-trigger" data-action="accordion" aria-expanded="${index === 0}"><span>⚑ ${title}</span>${icon('chevron','sm chevron')}</button><div class="accordion-content">${copy}</div></div>`).join('')}
+    </section>
+    <section class="result-section"><div class="result-section-title"><span class="number-icon">2</span><h2 style="margin:0">假消息／事實查核</h2></div>
+      <span class="pill ${factClass}">${scan.factStatus}</span>
+      <div class="evidence-card" style="margin-top:10px"><strong>${scan.factTitle}</strong><p>${scan.factMeta}</p><p class="small">${scan.factCopy}</p><button class="btn btn-ghost btn-sm" data-action="official">${icon('external','sm')} 查看查核來源</button></div>
+    </section>
+    <section class="result-section"><div class="result-section-title"><span class="number-icon">3</span><h2 style="margin:0">建議下一步</h2></div>
+      <div class="button-stack"><button class="btn btn-primary btn-block" data-action="safe-stop">${icon('shield')} 停止互動，不開啟連結</button><button class="btn btn-outline btn-block" data-action="official">前往官方網站確認</button><button class="btn btn-outline btn-block" data-action="call-165">${icon('phone')} 撥打 165</button><button class="btn btn-outline btn-block" data-action="share-family">${icon('users')} 請女兒一起看</button></div>
+    </section>
+    <div class="limitation"><strong>安心查的能力限制</strong><br>掃描結果只能提示風險，不能保證訊息安全。沒有發現風險也不代表一定可信。</div>
+    <button class="btn btn-ghost btn-block" style="margin-top:14px" data-action="delete-scan">${icon('trash','sm')} 刪除這筆本機紀錄</button>
+    ${bottomNav('safety')}
+  </main>`;
+}
+
+function renderProfile() {
+  return `<main class="screen">
+    ${topbar('我的')}
+    <div class="list-header"><div style="display:flex;align-items:center;gap:13px"><div class="avatar" style="width:62px;height:62px">秀英</div><div><h1 style="margin:0">林秀英</h1><span class="pill">✓ 基本資料已確認（示意）</span></div></div></div>
+    <div class="settings-group"><h2>我的偏好</h2><div class="settings-card">
+      <button class="setting-row" data-action="edit-interests"><span class="setting-icon">${icon('heart','sm')}</span><span class="setting-copy"><strong>我的興趣</strong><span>${state.prefs.interests.join('、') || '尚未設定'}</span></span>${icon('arrow','sm')}</button>
+      <button class="setting-row" data-action="edit-mobility"><span class="setting-icon">${icon('walk','sm')}</span><span class="setting-copy"><strong>地區與行動偏好</strong><span>${state.prefs.areas.join('、')}・${state.prefs.mobility.join('、')}</span></span>${icon('arrow','sm')}</button>
+    </div></div>
+    <div class="settings-group"><h2>家人協助權限</h2><div class="settings-card">
+      <div class="setting-row"><span class="setting-icon">${icon('bell','sm')}</span><span class="setting-copy"><strong>活動結束後通知女兒我已平安</strong><span>預設關閉，由你決定</span></span><button class="switch ${state.afterEventNotify ? 'on' : ''}" data-action="toggle-setting" data-key="afterEventNotify" role="switch" aria-checked="${state.afterEventNotify}" aria-label="活動結束後通知女兒"></button></div>
+      <div class="setting-row"><span class="setting-icon">${icon('calendar','sm')}</span><span class="setting-copy"><strong>允許女兒推薦活動</strong><span>她看不到你的完整活動紀錄</span></span><button class="switch ${state.familyRecommend ? 'on' : ''}" data-action="toggle-setting" data-key="familyRecommend" role="switch" aria-checked="${state.familyRecommend}" aria-label="允許女兒推薦活動"></button></div>
+      <div class="setting-row"><span class="setting-icon">${icon('pin','sm')}</span><span class="setting-copy"><strong>分享即時位置</strong><span>樂伴不提供這項功能</span></span><span class="pill neutral">不提供</span></div>
+    </div></div>
+    <div class="settings-group"><h2>安心查與隱私</h2><div class="settings-card">
+      <div class="setting-row"><span class="setting-icon">${icon('shield','sm')}</span><span class="setting-copy"><strong>高風險時詢問是否通知女兒</strong><span>不會自動分享訊息或截圖</span></span><button class="switch ${state.familySafeNotify ? 'on' : ''}" data-action="toggle-setting" data-key="familySafeNotify" role="switch" aria-checked="${state.familySafeNotify}" aria-label="高風險時詢問是否通知女兒"></button></div>
+      <button class="setting-row" data-action="toast" data-message="掃描紀錄預設只保留在這台裝置，可逐筆刪除。"><span class="setting-icon">${icon('lock','sm')}</span><span class="setting-copy"><strong>掃描紀錄</strong><span>只保留在本機</span></span>${icon('arrow','sm')}</button>
+      <button class="setting-row" data-action="privacy"><span class="setting-icon">${icon('eye','sm')}</span><span class="setting-copy"><strong>隱私與封鎖名單</strong><span>管理資料與互動對象</span></span>${icon('arrow','sm')}</button>
+    </div></div>
+    <div class="settings-group"><h2>協助</h2><div class="settings-card"><button class="setting-row" data-action="help"><span class="setting-icon">${icon('help','sm')}</span><span class="setting-copy"><strong>需要幫忙？</strong><span>客服、家人協助與 165 防騙資源</span></span>${icon('arrow','sm')}</button></div></div>
+    <button class="btn btn-ghost btn-block" style="margin-top:22px" data-action="reset-demo">重設 Prototype 示範資料</button>
+    ${bottomNav('profile')}
+  </main>`;
+}
+
+function render() {
+  const screens = {
+    welcome: renderWelcome, onboarding: renderOnboarding, home: renderHome, voice: renderVoice,
+    results: renderResults, explore: renderExplore, detail: renderDetail, registration: renderRegistration,
+    success: renderSuccess, companion: renderCompanion, schedule: renderSchedule, safety: renderSafety,
+    scanConfirm: renderScanConfirm, scanning: renderScanning, safetyResult: renderSafetyResult, profile: renderProfile
+  };
+  app.innerHTML = (screens[state.screen] || renderHome)();
+  document.title = `${document.querySelector('h1')?.textContent?.trim() || '樂伴'}｜樂伴 Prototype`;
+}
+
+function showToast(message) {
+  document.querySelector('.toast')?.remove();
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.setAttribute('role', 'status');
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  timers.push(setTimeout(() => toast.remove(), 2600));
+}
+
+function showSheet(content) {
+  overlayRoot.innerHTML = `<div class="overlay" data-action="close-sheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="操作視窗" data-sheet><div class="sheet-handle"></div>${content}</div></div>`;
+  overlayRoot.querySelector('button')?.focus();
+}
+
+function closeSheet() { overlayRoot.innerHTML = ''; }
+
+function helpSheet() {
+  showSheet(`<div class="sheet-header"><div><p class="eyebrow">需要幫忙？</p><h2>選一個最方便的方式</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><div class="button-stack"><button class="btn btn-outline btn-block" data-action="toast" data-message="Prototype 不會真的撥出電話。">${icon('phone')} 打電話給客服</button><button class="btn btn-outline btn-block" data-action="share-family">${icon('users')} 請女兒協助</button><button class="btn btn-outline btn-block" data-action="toast" data-message="操作說明：先從首頁選「找活動優惠」或「安心查訊息」。">${icon('info')} 查看操作說明</button><button class="btn btn-secondary btn-block" data-action="call-165">165 防騙資源</button></div>`);
+}
+
+function showPreferenceSheet(group, title, choices) {
+  showSheet(`<div class="sheet-header"><div><p class="eyebrow">隨時都能修改</p><h2>${title}</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><div class="choice-grid two">${choices.map(choice => `<button class="choice-card ${(state.prefs[group] || []).includes(choice) ? 'selected' : ''}" data-action="sheet-pref" data-group="${group}" data-value="${choice}">${choice}</button>`).join('')}</div><button class="btn btn-primary btn-block" style="margin-top:18px" data-action="finish-pref">儲存設定</button>`);
+}
+
+function showOfficialSheet() {
+  showSheet(`<div class="sheet-header"><div><p class="eyebrow">Prototype 官方來源示意</p><h2>先確認網址與發布單位</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><div class="source-card"><strong>台北市政府官方資訊頁（示意）</strong><p>網域：gov.taipei</p><p>最後確認：2026/8/17</p></div><div class="notice notice-demo" style="margin-top:14px">${icon('info')}<span>這是 Prototype，不會真的開啟外部網站。</span></div><button class="btn btn-primary btn-block" style="margin-top:16px" data-action="close-sheet">我知道了</button>`);
+}
+
+document.addEventListener('click', (event) => {
+  const target = event.target.closest('[data-action]');
+  if (!target) return;
+  const action = target.dataset.action;
+
+  if (action === 'close-sheet') {
+    if (target.classList.contains('overlay') && event.target.closest('[data-sheet]')) return;
+    closeSheet(); return;
+  }
+
+  if (action === 'go') {
+    const to = target.dataset.to;
+    if (to === 'onboarding-back') {
+      state.onboardingStep = Math.max(1, state.onboardingStep - 1);
+      render(); scrollTop(); return;
+    }
+    go(to);
+    return;
+  }
+
+  if (action === 'start-onboarding') { go('onboarding', { onboardingStep: 1 }); return; }
+  if (action === 'skip-onboarding') {
+    state.onboarded = true; persist(); go('home'); showToast('先用大安區的示意設定帶你逛逛。'); return;
+  }
+
+  if (action === 'toggle-pref') {
+    const { group, value } = target.dataset;
+    const values = state.prefs[group] || [];
+    state.prefs[group] = values.includes(value) ? values.filter(item => item !== value) : [...values, value];
+    render(); return;
+  }
+
+  if (action === 'onboarding-next') {
+    if (state.onboardingStep < 3) { state.onboardingStep += 1; render(); scrollTop(); }
+    else { state.onboarded = true; persist(); go('home'); showToast('記好了！之後會告訴你每個推薦為什麼適合。'); }
+    return;
+  }
+
+  if (action === 'voice' || action === 'quick-search') {
+    go('voice', { voiceStatus: 'listening' });
+    timers.push(setTimeout(() => { if (state.screen === 'voice') { state.voiceStatus = 'recognized'; render(); } }, 1500));
+    return;
+  }
+  if (action === 'voice-recognize') { state.voiceStatus = 'recognized'; clearTimers(); render(); return; }
+  if (action === 'voice-type') {
+    showSheet(`<div class="sheet-header"><div><p class="eyebrow">改用打字</p><h2>想找什麼活動？</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><textarea id="search-text" rows="4" style="width:100%;padding:14px;border:2px solid #d8d3cb;border-radius:15px;font-size:18px;line-height:1.5">這個星期三下午，免費、不要走太多路</textarea><button class="btn btn-primary btn-block" style="margin-top:14px" data-action="typed-search">整理條件</button>`);
+    return;
+  }
+  if (action === 'typed-search') { closeSheet(); go('results'); return; }
+  if (action === 'shuffle') { showToast('這 3 個已是最符合的示意結果。你也可以調整條件。'); return; }
+
+  if (action === 'detail') {
+    state.selectedActivity = target.dataset.id;
+    state.fromScreen = state.screen === 'home' ? 'home' : state.screen === 'schedule' ? 'schedule' : state.screen === 'explore' ? 'explore' : 'results';
+    go('detail'); return;
+  }
+  if (action === 'save') {
+    const id = target.dataset.id;
+    state.bookmarks = isSaved(id) ? state.bookmarks.filter(item => item !== id) : [...state.bookmarks, id];
+    persist(); render(); showToast(isSaved(id) ? '已收藏，可在「行程」裡查看。' : '已取消收藏。'); return;
+  }
+  if (action === 'explore-tab') { state.exploreTab = target.dataset.tab; render(); scrollTop(); return; }
+  if (action === 'register') { state.regStep = 1; state.consent = false; go('registration'); return; }
+  if (action === 'reg-next') {
+    if (state.regStep < 3) { state.regStep += 1; render(); scrollTop(); }
+    else if (state.consent) { state.registered = true; persist(); go('success'); }
+    return;
+  }
+  if (action === 'reg-back') { state.regStep = Math.max(1, state.regStep - 1); render(); scrollTop(); return; }
+  if (action === 'join-companion') { state.companionJoined = true; persist(); render(); scrollTop(); return; }
+  if (action === 'send-message') { target.disabled = true; target.textContent = `✓ 已傳送：「${target.textContent}」`; showToast('示範訊息已顯示在小組中。'); return; }
+  if (action === 'schedule-tab') { state.scheduleTab = target.dataset.tab; render(); scrollTop(); return; }
+  if (action === 'cancel-registration') {
+    showSheet(`<div class="sheet-header"><div><p class="eyebrow">取消前再確認</p><h2>要取消示範報名嗎？</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><p>這只會清除 Prototype 的行程，不會聯絡任何真實主辦單位。</p><div class="button-stack"><button class="btn btn-danger btn-block" data-action="confirm-cancel">確認取消示範報名</button><button class="btn btn-outline btn-block" data-action="close-sheet">保留行程</button></div>`); return;
+  }
+  if (action === 'confirm-cancel') { state.registered = false; state.companionJoined = false; persist(); closeSheet(); render(); showToast('示範報名已取消。'); return; }
+
+  if (action === 'scan-case') { state.scanCase = target.dataset.case; render(); return; }
+  if (action === 'scan-input') { go('scanConfirm'); return; }
+  if (action === 'start-scan') {
+    go('scanning', { scanStep: 0 });
+    [1,2].forEach((step, index) => timers.push(setTimeout(() => { if (state.screen === 'scanning') { state.scanStep = step; render(); } }, 750 * (index + 1))));
+    timers.push(setTimeout(() => { if (state.screen === 'scanning') go('safetyResult', { scanStage: 'result' }); }, 2400));
+    return;
+  }
+  if (action === 'cancel-scan') { go('safety'); return; }
+  if (action === 'accordion') {
+    const accordion = target.closest('.accordion');
+    accordion.classList.toggle('open');
+    target.setAttribute('aria-expanded', accordion.classList.contains('open'));
+    return;
+  }
+  if (action === 'safe-stop') {
+    showSheet(`<div class="success-hero" style="padding:10px 0"><div class="success-icon" style="width:70px;height:70px">${icon('check','lg')}</div><h2>這一步做得很好</h2><p>先不點連結、不回覆，也不要提供個人資料。需要時再從官方管道確認。</p></div><button class="btn btn-primary btn-block" data-action="close-sheet">我知道了</button>`); return;
+  }
+  if (action === 'call-165') {
+    showSheet(`<div class="sheet-header"><div><p class="eyebrow">165 防騙資源</p><h2>要撥打 165 嗎？</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><p>正式版會在你確認後開啟電話功能。Prototype 不會真的撥號。</p><div class="button-stack"><button class="btn btn-primary btn-block" data-action="confirm-165">確認撥打（示意）</button><button class="btn btn-outline btn-block" data-action="close-sheet">先不要</button></div>`); return;
+  }
+  if (action === 'confirm-165') { closeSheet(); showToast('Prototype 不會真的撥號。正式版會撥打 165。'); return; }
+  if (action === 'share-family') {
+    const scan = scanCases[state.scanCase];
+    showSheet(`<div class="sheet-header"><div><p class="eyebrow">分享前先確認</p><h2>請女兒一起看</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><p>只分享你選擇的內容，不會開放完整掃描紀錄。</p><div class="share-preview"><strong>將分享：</strong><br>${scan.label}示意訊息摘要<br>安心查狀態：${scan.factStatus}<br>不包含電話、帳號與其他活動紀錄</div><div class="button-stack"><button class="btn btn-primary btn-block" data-action="confirm-share">確認分享示意摘要</button><button class="btn btn-outline btn-block" data-action="close-sheet">取消</button></div>`); return;
+  }
+  if (action === 'confirm-share') { closeSheet(); showToast('已完成示意分享，不會真的傳送給家人。'); return; }
+  if (action === 'delete-scan') { go('safety', { scanStage: 'input' }); showToast('已刪除這筆本機示意紀錄。'); return; }
+
+  if (action === 'help') { helpSheet(); return; }
+  if (action === 'official') { showOfficialSheet(); return; }
+  if (action === 'share') { showToast('已準備 LINE 分享預覽（Prototype 不會真的送出）。'); return; }
+  if (action === 'privacy') {
+    showSheet(`<div class="sheet-header"><div><p class="eyebrow">資料由你決定</p><h2>個資與隱私說明</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><div class="notice notice-safe">${icon('lock')}<span>Prototype 只使用固定假資料，不蒐集真實身分證、付款、醫療或登入資料。</span></div><p style="margin-top:14px">同行預設不分享電話、住址與即時位置；家人看不到私人對話或完整活動紀錄。</p><button class="btn btn-primary btn-block" data-action="close-sheet">我知道了</button>`); return;
+  }
+  if (action === 'toggle-setting') { const key = target.dataset.key; state[key] = !state[key]; persist(); render(); showToast('設定已儲存在這台裝置。'); return; }
+  if (action === 'edit-interests') { showPreferenceSheet('interests', '我的興趣', ['散步','展覽','唱歌','課程','志工','聚餐']); return; }
+  if (action === 'edit-mobility') { showPreferenceSheet('mobility', '行動偏好', ['少樓梯','步行 10 分鐘內','需要座位','捷運可到']); return; }
+  if (action === 'sheet-pref') {
+    const { group, value } = target.dataset; const values = state.prefs[group] || [];
+    state.prefs[group] = values.includes(value) ? values.filter(item => item !== value) : [...values, value];
+    const choices = group === 'interests' ? ['散步','展覽','唱歌','課程','志工','聚餐'] : ['少樓梯','步行 10 分鐘內','需要座位','捷運可到'];
+    showPreferenceSheet(group, group === 'interests' ? '我的興趣' : '行動偏好', choices); return;
+  }
+  if (action === 'finish-pref') { persist(); closeSheet(); render(); showToast('偏好已更新，推薦會依照新條件整理。'); return; }
+  if (action === 'reset-demo') {
+    showSheet(`<div class="sheet-header"><div><p class="eyebrow">重新開始</p><h2>重設所有示範資料？</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><p>會清除收藏、示範報名與偏好，回到歡迎畫面。</p><div class="button-stack"><button class="btn btn-danger btn-block" data-action="confirm-reset">確認重設</button><button class="btn btn-outline btn-block" data-action="close-sheet">取消</button></div>`); return;
+  }
+  if (action === 'confirm-reset') { localStorage.removeItem('leban-prototype-state'); state = { ...defaultState, prefs: { ...defaultState.prefs } }; closeSheet(); go('welcome'); return; }
+  if (action === 'toast') { showToast(target.dataset.message || 'Prototype 示意功能'); return; }
+});
+
+app.addEventListener('change', (event) => {
+  if (event.target.id === 'reg-consent') { state.consent = event.target.checked; render(); }
+  if (event.target.id === 'companion-consent') {
+    const button = document.querySelector('#join-companion');
+    if (button) button.disabled = !event.target.checked;
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && overlayRoot.innerHTML) closeSheet();
+});
+
+render();

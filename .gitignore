@@ -1,0 +1,15 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+npm-debug.log*
+*.log
+
+# Local browser-test profiles and temporary artifacts
+.chrome-profile/
+coverage/
+
+# Product strategy documents and local validation artifacts stay private
+樂齡活動AI平台_*.md
+test-prototype.mjs
+prototype-*.png
