@@ -1,6 +1,6 @@
 # 樂伴 Prototype
 
-依照產品 spec 製作的 mobile-first 可操作 prototype。活動、優惠、報名、好友動態、同行成員與安心查結果皆為示意資料；可選擇連線 OpenAI Responses API 或 Google Gemini API，讓 LLM 解析自然語句並從本地示意活動中整理最多 3 個推薦。
+依照產品 spec 製作的 mobile-first 可操作 prototype。核心推薦、優惠、報名、好友動態、同行成員與安心查結果皆為示意資料；「活動優惠」中的官方活動頁籤可由本機 server 讀取臺北市文化局文化快遞公開資料。另可選擇連線 OpenAI Responses API 或 Google Gemini API，讓 LLM 解析自然語句並從本地示意活動中整理最多 3 個推薦。
 
 ## 啟動
 
@@ -10,7 +10,13 @@
 npm run dev
 ```
 
-接著開啟 <http://127.0.0.1:4173>。直接開啟 `index.html` 仍可使用基本 demo，但無法使用 LLM server proxy。
+接著開啟 <http://127.0.0.1:4173>。直接開啟 `index.html` 仍可使用基本 demo，但無法使用官方活動來源與 LLM server proxy。
+
+## 官方活動來源
+
+在「活動優惠」切換到「官方活動」，會透過本機 server 讀取[臺北市文化局文化快遞資訊](https://data.taipei/dataset/detail?id=9a7af75b-9abd-4ac1-b359-685fbd7dac23)，依使用者常活動地區顯示最多 12 筆仍在期間內的臺北市活動。資料在記憶體快取 15 分鐘；來源暫時失敗時不影響原本的示意活動。
+
+官方資料沒有提供的高齡資格、步行距離、無障礙與活動量會直接標示「主辦單位未提供」，不會由 AI 補寫。這些官方活動目前只提供瀏覽與前往主辦資訊，不加入 LLM 推薦或示範報名。
 
 ## 連線 LLM
 

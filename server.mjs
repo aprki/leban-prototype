@@ -18,6 +18,14 @@ const types = {
   '.jpg': 'image/jpeg',
   '.png': 'image/png'
 };
+const cultureSource = {
+  id: 'taipei-culture-express',
+  name: '臺北市文化局文化快遞',
+  endpoint: 'https://cultureexpress.taipei/OpenData/Event/C000003',
+  datasetUrl: 'https://data.taipei/dataset/detail?id=9a7af75b-9abd-4ac1-b359-685fbd7dac23'
+};
+const officialActivityCache = { activities: [], fetchedAt: 0 };
+const officialActivityCacheTtl = 15 * 60 * 1000;
 
 function initialLlmConfig() {
   const requestedProvider = cleanText(process.env.LLM_PROVIDER, 20).toLowerCase();
@@ -90,6 +98,96 @@ function cleanCatalog(items) {
     exertion: cleanText(item?.exertion, 40),
     tags: Array.isArray(item?.tags) ? item.tags.slice(0, 6).map(tag => cleanText(tag, 40)) : []
   })).filter(item => item.id && item.title);
+}
+
+function safeHttpUrl(value, fallback = '') {
+  try {
+    const url = new URL(cleanText(value, 500));
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function parseTaipeiDate(value) {
+  const normalized = cleanText(value, 40).replace(' ', 'T');
+  const date = new Date(`${normalized}+08:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatOfficialDate(start, end) {
+  const dateFormat = new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei', month: 'long', day: 'numeric', weekday: 'short'
+  });
+  const timeFormat = new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false
+  });
+  const sameDay = start.toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' }) === end.toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
+  return {
+    date: sameDay ? dateFormat.format(start) : `${dateFormat.format(start)}－${dateFormat.format(end)}`,
+    time: sameDay ? `${timeFormat.format(start)}–${timeFormat.format(end)}` : '各場次時間請查看主辦資訊'
+  };
+}
+
+function normalizeOfficialActivity(item) {
+  const start = parseTaipeiDate(item?.SessionStartDate || item?.StartDate);
+  const end = parseTaipeiDate(item?.SessionEndDate || item?.EndDate);
+  if (!start || !end || end.getTime() < Date.now() || cleanText(item?.City, 20) !== '臺北市') return null;
+  const { date, time } = formatOfficialDate(start, end);
+  const sourceUrl = safeHttpUrl(item?.WebsiteLink || item?.RelatedLink || item?.TicketPurchaseLink, cultureSource.datasetUrl);
+  const ticketType = cleanText(item?.TicketType, 30);
+  const ticketPrice = cleanText(item?.TicketPrice, 100);
+  const price = ticketType.includes('免費') ? '免費' : ticketPrice || ticketType || '費用未提供';
+  return {
+    id: `culture-${cleanText(item?.ID, 80)}-${start.getTime()}`,
+    sourceId: cleanText(item?.ID, 80),
+    title: cleanText(item?.Caption, 120),
+    category: cleanText(item?.Category, 40) || '藝文活動',
+    organizer: cleanText(item?.Company, 100) || '主辦單位未提供',
+    date,
+    time,
+    startsAt: start.toISOString(),
+    endsAt: end.toISOString(),
+    area: cleanText(item?.Area, 30) || '行政區未提供',
+    venue: cleanText(item?.Venue, 120) || '場地未提供',
+    address: cleanText(item?.Address, 160) || '地址未提供',
+    price,
+    ticketType: ticketType || '票價類型未提供',
+    registrationUrl: safeHttpUrl(item?.TicketPurchaseLink),
+    officialSourceUrl: sourceUrl,
+    sourceUpdatedAt: cleanText(item?.CreateDate, 40) || '更新時間未提供',
+    eligibility: '主辦單位未提供高齡資格',
+    accessibility: '主辦單位未提供步行與無障礙資訊'
+  };
+}
+
+async function fetchOfficialActivities(force = false) {
+  const age = Date.now() - officialActivityCache.fetchedAt;
+  if (!force && officialActivityCache.activities.length && age < officialActivityCacheTtl) {
+    return { activities: officialActivityCache.activities, cache: 'fresh' };
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const upstream = await fetch(cultureSource.endpoint, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json', 'User-Agent': 'LebanPrototype/0.7 (+local-prototype)' }
+    });
+    if (!upstream.ok) throw new Error(`UPSTREAM_${upstream.status}`);
+    const payload = await upstream.json();
+    if (!Array.isArray(payload)) throw new Error('INVALID_SOURCE_PAYLOAD');
+    const activities = payload.map(normalizeOfficialActivity).filter(item => item?.sourceId && item.title);
+    const unique = [...new Map(activities.map(item => [item.id, item])).values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    if (!unique.length) throw new Error('EMPTY_SOURCE_PAYLOAD');
+    officialActivityCache.activities = unique;
+    officialActivityCache.fetchedAt = Date.now();
+    return { activities: unique, cache: 'live' };
+  } catch (error) {
+    if (officialActivityCache.activities.length) return { activities: officialActivityCache.activities, cache: 'stale' };
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function openAiOutputText(apiResponse) {
@@ -262,9 +360,28 @@ async function recommendActivities({ query, preferences, activities }) {
   }
 }
 
-async function handleApi(request, response, pathname) {
+async function handleApi(request, response, requestUrl) {
+  const { pathname } = requestUrl;
   if (!isLocalRequest(request)) {
     sendJson(response, 403, { error: '只接受來自本機 Prototype 的請求。' });
+    return;
+  }
+  if (request.method === 'GET' && pathname === '/api/activities') {
+    try {
+      const area = cleanText(requestUrl.searchParams.get('area'), 30);
+      const force = requestUrl.searchParams.get('refresh') === '1';
+      const result = await fetchOfficialActivities(force);
+      const matching = area ? result.activities.filter(item => item.area === area) : result.activities;
+      sendJson(response, 200, {
+        source: { id: cultureSource.id, name: cultureSource.name, url: cultureSource.datasetUrl, official: true },
+        fetchedAt: new Date(officialActivityCache.fetchedAt).toISOString(),
+        cache: result.cache,
+        area: area || '臺北市',
+        activities: matching.slice(0, 12)
+      });
+    } catch {
+      sendJson(response, 502, { error: '臺北市官方活動來源暫時無法讀取，請稍後再試。' });
+    }
     return;
   }
   if (request.method === 'GET' && pathname === '/api/llm/status') {
@@ -336,9 +453,11 @@ async function handleApi(request, response, pathname) {
 }
 
 const server = http.createServer(async (request, response) => {
-  const pathname = decodeURIComponent(new URL(request.url, `http://${request.headers.host}`).pathname);
+  const requestUrl = new URL(request.url, `http://${request.headers.host}`);
+  const pathname = decodeURIComponent(requestUrl.pathname);
   if (pathname.startsWith('/api/')) {
-    await handleApi(request, response, pathname);
+    requestUrl.pathname = pathname;
+    await handleApi(request, response, requestUrl);
     return;
   }
   const requestedPath = pathname === '/' ? '/index.html' : pathname;

@@ -23,6 +23,7 @@ const iconPaths = {
   chevron: '<path d="m7 10 5 5 5-5"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  refresh: '<path d="M20 6v5h-5"/><path d="M4 18v-5h5"/><path d="M18.5 9A7 7 0 0 0 6 6.5L4 11M5.5 15A7 7 0 0 0 18 17.5l2-4.5"/>',
   phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2.1Z"/>',
   external: '<path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
@@ -120,6 +121,7 @@ const defaultState = {
   friendActivitySharing: false, friendIds: ['meiling', 'ade'],
   incomingFriendRequestIds: ['yulan', 'shufen'], outgoingFriendRequestIds: [], blockedFriendIds: [],
   sharedActivityIds: [], activityInviteFriendIds: [],
+  officialActivities: [], officialSource: null, officialStatus: 'idle', officialError: '',
   llmConnected: false, llmProvider: 'openai', llmModel: 'gpt-5.6-luna', llmStatus: 'checking',
   llmResult: null, llmError: '', recommendationIds: [],
   lastQuery: '這個星期三下午，有沒有免費、不要走太多路的活動？'
@@ -151,7 +153,8 @@ let llmAbortController = null;
 
 function persist() {
   const {
-    screen, voiceStatus, scanStage, scanStep, llmConnected, llmProvider, llmModel,
+    screen, voiceStatus, scanStage, scanStep, officialActivities, officialSource, officialStatus, officialError,
+    llmConnected, llmProvider, llmModel,
     llmStatus, llmResult, llmError, recommendationIds, lastQuery, ...saved
   } = state;
   localStorage.setItem('leban-prototype-state', JSON.stringify(saved));
@@ -237,6 +240,32 @@ function promoCard(promo) {
         <div class="meta-row">${icon('pin', 'sm')}<span>${promo.transit}</span></div>
       </div>
       <div class="card-footer"><span class="small muted">最後確認 ${promo.updated}</span><button class="btn btn-primary btn-sm" data-action="detail" data-id="${promo.detailId}">查看詳情</button></div>
+    </div>
+  </article>`;
+}
+
+function officialActivityImage(category) {
+  if (/音樂|表演|講座/.test(category)) return 'assets/activity-singalong.jpg';
+  if (/戶外|城市|運動/.test(category)) return 'assets/activity-photo-walk.jpg';
+  return 'assets/activity-museum.jpg';
+}
+
+function officialActivityCard(activity) {
+  return `<article class="card activity-card official-activity-card">
+    <div class="activity-image-wrap">
+      <img src="${officialActivityImage(activity.category)}" alt="${escapeHtml(activity.title)}類型示意照" />
+      <span class="image-badge">官方公開資料</span>
+    </div>
+    <div class="activity-body">
+      <div class="eyebrow">${escapeHtml(activity.category)}・${escapeHtml(activity.area)}</div>
+      <h2>${escapeHtml(activity.title)}</h2>
+      <div class="activity-meta">
+        <div class="meta-row">${icon('clock', 'sm')}<span><strong>${escapeHtml(activity.date)}</strong><br>${escapeHtml(activity.time)}</span></div>
+        <div class="meta-row">${icon('pin', 'sm')}<span>${escapeHtml(activity.venue)}<br>${escapeHtml(activity.address)}</span></div>
+        <div class="meta-row">${icon('ticket', 'sm')}<span>${escapeHtml(activity.price)}・${escapeHtml(activity.organizer)}</span></div>
+      </div>
+      <div class="unknown-fields"><strong>還要向主辦單位確認</strong><span>${escapeHtml(activity.eligibility)}；${escapeHtml(activity.accessibility)}。</span></div>
+      <div class="card-footer"><span class="small muted">資料建立 ${escapeHtml(activity.sourceUpdatedAt)}</span><a class="btn btn-primary btn-sm" href="${escapeHtml(activity.officialSourceUrl)}" target="_blank" rel="noopener noreferrer">查看主辦資訊</a></div>
     </div>
   </article>`;
 }
@@ -402,6 +431,19 @@ function renderExplore() {
   else if (state.exploreTab === 'senior') list = promotions.filter(item => ['venue-free', 'exhibition', 'tea'].includes(item.id));
   else if (state.exploreTab === 'limited') list = promotions.filter(item => ['phone-class', 'exhibition'].includes(item.id));
   else list = [activities[0], promotions[0], promotions[1], activities[2]];
+  let officialContent = '';
+  if (state.exploreTab === 'official') {
+    if (state.officialStatus === 'loading') {
+      officialContent = `<div class="official-source-summary"><span class="source-mark">北市</span><span><strong>正在讀取臺北市官方活動</strong><small>由本機 server 連線，不會傳送你的 API key 或個人資料。</small></span></div><div class="source-skeleton" aria-label="正在載入官方活動"><span></span><span></span><span></span></div>`;
+    } else if (state.officialStatus === 'error') {
+      officialContent = `<div class="notice notice-demo">${icon('info')}<span><strong>官方來源暫時無法讀取</strong><br>${escapeHtml(state.officialError)}；現有示意活動仍可正常使用。</span></div><button class="btn btn-outline btn-block" style="margin-top:14px" data-action="refresh-official-activities">再試一次</button>`;
+    } else {
+      const source = state.officialSource;
+      officialContent = `<div class="official-source-summary"><span class="source-mark">北市</span><span><strong>${escapeHtml(source?.name || '臺北市官方活動')}</strong><small>${escapeHtml(source?.area || state.prefs.areas[0] || '臺北市')}・共 ${state.officialActivities.length} 筆；活動前仍請查看主辦資訊。</small></span><button class="icon-btn" data-action="refresh-official-activities" aria-label="重新整理官方活動">${icon('refresh')}</button></div>
+        ${source?.cache === 'stale' ? `<div class="notice notice-demo">${icon('info')}<span>目前顯示上次成功讀取的資料，官方來源暫時沒有回應。</span></div>` : ''}
+        ${state.officialActivities.length ? state.officialActivities.map(officialActivityCard).join('') : `<div class="empty-state"><div class="empty-icon">${icon('calendar','lg')}</div><h2>這個地區目前沒有可顯示的官方活動</h2><p class="muted">可先查看其他示意活動，或稍後重新整理。</p></div>`}`;
+    }
+  }
   return `<main class="screen">
     ${topbar('活動與優惠')}
     <div class="list-header">
@@ -410,14 +452,34 @@ function renderExplore() {
       <div class="search-compact">${icon('search')}<input aria-label="搜尋活動或優惠" placeholder="想找哪一種優惠？" /><button class="icon-btn" data-action="voice" aria-label="用語音搜尋">${icon('mic')}</button></div>
     </div>
     <div class="tabs" role="tablist" aria-label="活動優惠分類">
-      ${[['all','全部'],['free','免費活動'],['senior','敬老優惠'],['limited','限時優惠']].map(([id,label]) => `<button class="tab ${state.exploreTab === id ? 'active' : ''}" data-action="explore-tab" data-tab="${id}" role="tab" aria-selected="${state.exploreTab === id}">${label}</button>`).join('')}
+      ${[['all','全部'],['free','免費'],['senior','敬老'],['limited','限時'],['official','官方活動']].map(([id,label]) => `<button class="tab ${state.exploreTab === id ? 'active' : ''}" data-action="explore-tab" data-tab="${id}" role="tab" aria-selected="${state.exploreTab === id}">${label}</button>`).join('')}
     </div>
-    <div class="quick-prompts" style="margin-bottom:14px"><span class="prompt-chip">✓ 60+</span><span class="prompt-chip">✓ 65+</span><span class="prompt-chip">✓ 台北市民</span><span class="prompt-chip">捷運可到</span></div>
-    <div class="filter-row"><span class="filter-summary">找到 ${list.length} 個適用選擇</span><button class="select-button" data-action="toast" data-message="目前依照「最適合我」排序。">最適合我⌄</button></div>
-    ${demoRibbon()}
-    ${list.map(item => item.provider ? promoCard(item) : activityCard(item)).join('')}
+    ${state.exploreTab === 'official' ? officialContent : `<div class="quick-prompts" style="margin-bottom:14px"><span class="prompt-chip">✓ 60+</span><span class="prompt-chip">✓ 65+</span><span class="prompt-chip">✓ 台北市民</span><span class="prompt-chip">捷運可到</span></div><div class="filter-row"><span class="filter-summary">找到 ${list.length} 個適用選擇</span><button class="select-button" data-action="toast" data-message="目前依照「最適合我」排序。">最適合我⌄</button></div>${demoRibbon()}${list.map(item => item.provider ? promoCard(item) : activityCard(item)).join('')}`}
     ${bottomNav('explore')}
   </main>`;
+}
+
+async function loadOfficialActivities(force = false) {
+  state.officialStatus = 'loading';
+  state.officialError = '';
+  render();
+  try {
+    const area = state.prefs.areas[0] || '';
+    const params = new URLSearchParams({ area });
+    if (force) params.set('refresh', '1');
+    const response = await fetch(`/api/activities?${params}`, { headers: { Accept: 'application/json' } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || '讀取失敗');
+    state.officialActivities = Array.isArray(data.activities) ? data.activities : [];
+    state.officialSource = { ...data.source, area: data.area, fetchedAt: data.fetchedAt, cache: data.cache };
+    state.officialStatus = 'ready';
+  } catch (error) {
+    state.officialActivities = [];
+    state.officialSource = null;
+    state.officialStatus = 'error';
+    state.officialError = error.message || '請稍後再試';
+  }
+  if (state.screen === 'explore' && state.exploreTab === 'official') render();
 }
 
 function renderDetail() {
@@ -992,7 +1054,13 @@ document.addEventListener('click', async (event) => {
     state.bookmarks = isSaved(id) ? state.bookmarks.filter(item => item !== id) : [...state.bookmarks, id];
     persist(); render(); showToast(isSaved(id) ? '已收藏，可在「行程」裡查看。' : '已取消收藏。'); return;
   }
-  if (action === 'explore-tab') { state.exploreTab = target.dataset.tab; render(); scrollTop(); return; }
+  if (action === 'explore-tab') {
+    state.exploreTab = target.dataset.tab;
+    render(); scrollTop();
+    if (state.exploreTab === 'official' && state.officialStatus === 'idle') await loadOfficialActivities();
+    return;
+  }
+  if (action === 'refresh-official-activities') { await loadOfficialActivities(true); return; }
   if (action === 'register') { state.regStep = 1; state.consent = false; go('registration'); return; }
   if (action === 'reg-next') {
     if (state.regStep < 3) { state.regStep += 1; render(); scrollTop(); }
