@@ -119,6 +119,7 @@ const defaultState = {
   familyRecommend: true, familySafeNotify: false, afterEventNotify: false,
   friendActivitySharing: false, friendIds: ['meiling', 'ade'],
   incomingFriendRequestIds: ['yulan', 'shufen'], outgoingFriendRequestIds: [], blockedFriendIds: [],
+  sharedActivityIds: [], activityInviteFriendIds: [],
   llmConnected: false, llmModel: 'gpt-5.6-luna', llmStatus: 'checking',
   llmResult: null, llmError: '', recommendationIds: [],
   lastQuery: '這個星期三下午，有沒有免費、不要走太多路的活動？'
@@ -132,9 +133,13 @@ function loadState() {
     const blockedFriendIds = (Array.isArray(saved.blockedFriendIds) ? saved.blockedFriendIds : defaultState.blockedFriendIds).filter(id => validFriendIds.has(id) && !friendIds.includes(id));
     const incomingFriendRequestIds = (Array.isArray(saved.incomingFriendRequestIds) ? saved.incomingFriendRequestIds : defaultState.incomingFriendRequestIds).filter(id => validFriendIds.has(id) && !friendIds.includes(id) && !blockedFriendIds.includes(id));
     const outgoingFriendRequestIds = (Array.isArray(saved.outgoingFriendRequestIds) ? saved.outgoingFriendRequestIds : defaultState.outgoingFriendRequestIds).filter(id => validFriendIds.has(id) && !friendIds.includes(id) && !blockedFriendIds.includes(id) && !incomingFriendRequestIds.includes(id));
+    const validActivityIds = new Set(activities.map(activity => activity.id));
+    const sharedActivityIds = (Array.isArray(saved.sharedActivityIds) ? saved.sharedActivityIds : defaultState.sharedActivityIds).filter(id => validActivityIds.has(id));
+    const activityInviteFriendIds = (Array.isArray(saved.activityInviteFriendIds) ? saved.activityInviteFriendIds : defaultState.activityInviteFriendIds).filter(id => friendIds.includes(id));
     return {
       ...defaultState, ...saved, prefs: { ...defaultState.prefs, ...(saved.prefs || {}) },
       friendIds, blockedFriendIds, incomingFriendRequestIds, outgoingFriendRequestIds,
+      sharedActivityIds, activityInviteFriendIds,
       screen: saved.onboarded ? 'home' : 'welcome'
     };
   } catch { return { ...defaultState }; }
@@ -515,7 +520,8 @@ function renderSchedule() {
         <div class="timeline-item"><strong>15:00 活動開始</strong><p>請帶手機、身分證、飲用水</p></div>
       </div>
       <div class="notice notice-safe" style="margin-top:14px">${icon('bell')}<span>前一天上午 9:00 提醒你</span></div>
-      <div class="button-stack" style="margin-top:14px"><button class="btn btn-primary btn-block" data-action="detail" data-id="photo-walk">查看活動</button>${state.companionJoined ? '<button class="btn btn-secondary btn-block" data-action="go" data-to="companion">查看同行小組</button>' : '<button class="btn btn-secondary btn-block" data-action="go" data-to="companion">看看同行小組</button>'}<button class="btn btn-ghost btn-block" data-action="cancel-registration">取消示範報名</button></div>
+      <div class="trip-sharing-summary"><span>${icon(state.friendActivitySharing && state.sharedActivityIds.includes('photo-walk') ? 'eye' : 'lock','sm')}</span><span><strong>${state.friendActivitySharing && state.sharedActivityIds.includes('photo-walk') ? '已向好友公開這場活動' : '好友目前看不到這場活動'}</strong><small>${state.activityInviteFriendIds.length ? `已邀請 ${state.activityInviteFriendIds.length} 位好友一起參加` : '可逐場設定分享，或只邀請指定好友'}</small></span></div>
+      <div class="button-stack" style="margin-top:14px"><button class="btn btn-primary btn-block" data-action="detail" data-id="photo-walk">查看活動</button><button class="btn btn-outline btn-block" data-action="invite-friends" data-id="photo-walk">${icon('users','sm')} 邀請好友一起去</button><button class="btn btn-outline btn-block" data-action="go" data-to="friends">${icon('eye','sm')} 管理好友分享</button>${state.companionJoined ? '<button class="btn btn-secondary btn-block" data-action="go" data-to="companion">查看同行小組</button>' : '<button class="btn btn-secondary btn-block" data-action="go" data-to="companion">看看同行小組</button>'}<button class="btn btn-ghost btn-block" data-action="cancel-registration">取消示範報名</button></div>
     </article>`;
   }
   return `<main class="screen">
@@ -530,16 +536,25 @@ function renderFriends() {
   const friends = state.friendIds.map(id => friendProfiles.find(friend => friend.id === id)).filter(Boolean);
   const sharedCount = friends.filter(friend => friend.sharing && friend.activityId).length;
   const incomingCount = state.incomingFriendRequestIds.length;
+  const ownActivities = state.registered ? [getActivity('photo-walk')] : [];
+  const visibleOwnCount = state.friendActivitySharing ? ownActivities.filter(activity => state.sharedActivityIds.includes(activity.id)).length : 0;
   return `<main class="screen">
     ${topbar('好友動態', 'profile')}
     <div class="list-header"><p class="eyebrow">只看彼此願意分享的內容</p><h1>好友最近想去哪裡？</h1><p class="muted">你有 ${friends.length} 位好友，其中 ${sharedCount} 位分享了活動。</p></div>
     ${demoRibbon()}
     <div class="sharing-control ${state.friendActivitySharing ? 'enabled' : ''}">
       <span class="setting-icon">${icon(state.friendActivitySharing ? 'eye' : 'lock','sm')}</span>
-      <span class="setting-copy"><strong>分享我的參與活動</strong><span>${state.friendActivitySharing ? '好友可看到你參加的活動名稱與時間' : '目前關閉，好友看不到你的活動'}</span></span>
+      <span class="setting-copy"><strong>允許活動分享</strong><span>${state.friendActivitySharing ? `已開啟・目前公開 ${visibleOwnCount} 場活動` : '總開關已關閉，所有活動都會隱藏'}</span></span>
       <button class="switch ${state.friendActivitySharing ? 'on' : ''}" data-action="toggle-setting" data-key="friendActivitySharing" role="switch" aria-checked="${state.friendActivitySharing}" aria-label="分享我的參與活動"></button>
     </div>
     <p class="privacy-hint">不論是否開啟，都不會分享電話、住址、即時位置或私人訊息。</p>
+    <div class="section-title"><h2>我的活動分享</h2><span class="small muted">逐場選擇</span></div>
+    ${ownActivities.length ? `<div class="own-share-list">${ownActivities.map(activity => {
+      const selected = state.sharedActivityIds.includes(activity.id);
+      const visible = state.friendActivitySharing && selected;
+      return `<article class="own-share-card ${visible ? 'visible' : ''}"><img src="${activity.image}" alt="${activity.title}活動情境示意照"><div><strong>${activity.title}</strong><p>${activity.date}・${activity.location}</p><span class="pill ${visible ? '' : 'neutral'}">${visible ? '好友看得到' : state.friendActivitySharing ? '僅自己可見' : '總開關關閉'}</span></div><button class="switch ${visible ? 'on' : ''}" data-action="toggle-activity-share" data-id="${activity.id}" role="switch" aria-checked="${visible}" aria-label="向好友分享${activity.title}" ${state.friendActivitySharing ? '' : 'disabled'}></button></article>`;
+    }).join('')}</div>` : '<div class="empty-inline">完成示範報名後，可在這裡逐場選擇是否讓好友看到。</div>'}
+    <p class="privacy-hint">好友只會看到活動名稱、日期與一般場地；不會看到報到時間或集合點。</p>
     ${incomingCount ? `<button class="friend-request-banner" data-action="go" data-to="friendManage"><span class="member-avatar">${getFriend(state.incomingFriendRequestIds[0])?.avatar || '新'}</span><span><strong>有 ${incomingCount} 個好友邀請</strong><small>接受後才能彼此看到公開活動</small></span>${icon('arrow','sm')}</button>` : ''}
     <div class="section-title"><h2>好友活動</h2><button class="btn btn-outline btn-sm" data-action="go" data-to="friendManage">管理好友</button></div>
     <div class="friend-feed">
@@ -690,7 +705,7 @@ function renderProfile() {
     </div><div class="notice notice-safe" style="margin-top:10px">${icon('lock','sm')}<span>API key 不會存入瀏覽器、Git 或檔案；關閉本機 server 後會消失。</span></div></div>
     <div class="settings-group"><h2>好友與活動分享</h2><div class="settings-card">
       <button class="setting-row" data-action="go" data-to="friends"><span class="setting-icon">${icon('users','sm')}</span><span class="setting-copy"><strong>好友與好友動態</strong><span>${state.friendIds.length} 位好友・查看好友公開的活動</span></span>${icon('arrow','sm')}</button>
-      <div class="setting-row"><span class="setting-icon">${icon('eye','sm')}</span><span class="setting-copy"><strong>分享我的參與活動</strong><span>${state.friendActivitySharing ? '已開啟，可隨時關閉' : '已關閉，好友看不到你的活動'}</span></span><button class="switch ${state.friendActivitySharing ? 'on' : ''}" data-action="toggle-setting" data-key="friendActivitySharing" role="switch" aria-checked="${state.friendActivitySharing}" aria-label="分享我的參與活動"></button></div>
+      <div class="setting-row"><span class="setting-icon">${icon('eye','sm')}</span><span class="setting-copy"><strong>允許活動分享</strong><span>${state.friendActivitySharing ? `總開關已開啟・已選 ${state.sharedActivityIds.length} 場` : '已關閉，所有活動都對好友隱藏'}</span></span><button class="switch ${state.friendActivitySharing ? 'on' : ''}" data-action="toggle-setting" data-key="friendActivitySharing" role="switch" aria-checked="${state.friendActivitySharing}" aria-label="允許活動分享"></button></div>
     </div></div>
     <div class="settings-group"><h2>家人協助權限</h2><div class="settings-card">
       <div class="setting-row"><span class="setting-icon">${icon('bell','sm')}</span><span class="setting-copy"><strong>活動結束後通知女兒我已平安</strong><span>預設關閉，由你決定</span></span><button class="switch ${state.afterEventNotify ? 'on' : ''}" data-action="toggle-setting" data-key="afterEventNotify" role="switch" aria-checked="${state.afterEventNotify}" aria-label="活動結束後通知女兒"></button></div>
@@ -784,6 +799,18 @@ function showManageFriendSheet(friend) {
     <div class="member"><div class="member-avatar">${friend.avatar}</div><div class="member-copy"><strong>${friend.name}</strong><p>${friend.relation}</p></div></div>
     <p class="small muted" style="margin-top:14px">解除好友後不會再看到彼此的好友活動；封鎖後也不能再次送出邀請。</p>
     <div class="button-stack"><button class="btn btn-outline btn-block" data-action="confirm-unfriend" data-id="${friend.id}">解除好友</button><button class="btn btn-danger btn-block" data-action="confirm-block" data-id="${friend.id}">封鎖這位使用者</button><button class="btn btn-ghost btn-block" data-action="close-sheet">取消</button></div>`);
+}
+
+function showInviteFriendsSheet(activityId) {
+  const activity = getActivity(activityId);
+  const friends = state.friendIds.map(getFriend).filter(Boolean);
+  showSheet(`<div class="sheet-header"><div><p class="eyebrow">指定好友・不是公開貼文</p><h2>邀請好友一起去</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div>
+    <div class="invite-activity-preview"><img src="${activity.image}" alt="${activity.title}活動情境示意照"><div><strong>${activity.title}</strong><p>${activity.date}<br>${activity.location}</p></div></div>
+    <p class="small muted" style="margin-top:14px">選擇要邀請的人。按下確認前不會送出任何內容。</p>
+    <div class="invite-friend-list">${friends.map(friend => `<label class="invite-friend-option"><input type="checkbox" name="invite-friend" value="${friend.id}" ${state.activityInviteFriendIds.includes(friend.id) ? 'checked' : ''}><span class="member-avatar small-avatar">${friend.avatar}</span><span><strong>${friend.name}</strong><small>${friend.relation}</small></span></label>`).join('') || '<div class="empty-inline">目前沒有可以邀請的好友。</div>'}</div>
+    <div id="invite-friends-error" class="form-error" role="alert"></div>
+    <div class="share-preview"><strong>將分享：</strong><br>活動名稱、日期與一般場地<br><strong>不分享：</strong>電話、報到時間、集合點與即時位置</div>
+    <div class="button-stack"><button class="btn btn-primary btn-block" data-action="send-activity-invites" data-id="${activity.id}" ${friends.length ? '' : 'disabled'}>確認送出示意邀請</button><button class="btn btn-outline btn-block" data-action="close-sheet">取消</button></div>`);
 }
 
 async function refreshLlmStatus() {
@@ -924,10 +951,18 @@ document.addEventListener('click', async (event) => {
   if (action === 'join-companion') { state.companionJoined = true; persist(); render(); scrollTop(); return; }
   if (action === 'send-message') { target.disabled = true; target.textContent = `✓ 已傳送：「${target.textContent}」`; showToast('示範訊息已顯示在小組中。'); return; }
   if (action === 'schedule-tab') { state.scheduleTab = target.dataset.tab; render(); scrollTop(); return; }
+  if (action === 'invite-friends') { showInviteFriendsSheet(target.dataset.id); return; }
+  if (action === 'send-activity-invites') {
+    const selectedIds = [...document.querySelectorAll('input[name="invite-friend"]:checked')].map(input => input.value).filter(id => state.friendIds.includes(id));
+    const errorBox = document.querySelector('#invite-friends-error');
+    if (!selectedIds.length) { if (errorBox) errorBox.textContent = '請至少選擇一位好友。'; return; }
+    state.activityInviteFriendIds = selectedIds;
+    persist(); closeSheet(); render(); showToast(`已送出 ${selectedIds.length} 份示意邀請。`); return;
+  }
   if (action === 'cancel-registration') {
     showSheet(`<div class="sheet-header"><div><p class="eyebrow">取消前再確認</p><h2>要取消示範報名嗎？</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><p>這只會清除 Prototype 的行程，不會聯絡任何真實主辦單位。</p><div class="button-stack"><button class="btn btn-danger btn-block" data-action="confirm-cancel">確認取消示範報名</button><button class="btn btn-outline btn-block" data-action="close-sheet">保留行程</button></div>`); return;
   }
-  if (action === 'confirm-cancel') { state.registered = false; state.companionJoined = false; persist(); closeSheet(); render(); showToast('示範報名已取消。'); return; }
+  if (action === 'confirm-cancel') { state.registered = false; state.companionJoined = false; state.sharedActivityIds = state.sharedActivityIds.filter(id => id !== 'photo-walk'); state.activityInviteFriendIds = []; persist(); closeSheet(); render(); showToast('示範報名已取消。'); return; }
 
   if (action === 'scan-case') { state.scanCase = target.dataset.case; render(); return; }
   if (action === 'scan-input') { go('scanConfirm'); return; }
@@ -987,6 +1022,7 @@ document.addEventListener('click', async (event) => {
   if (action === 'manage-friend') { const friend = getFriend(target.dataset.id); if (friend) showManageFriendSheet(friend); return; }
   if (action === 'confirm-unfriend') {
     state.friendIds = state.friendIds.filter(item => item !== target.dataset.id);
+    state.activityInviteFriendIds = state.activityInviteFriendIds.filter(item => item !== target.dataset.id);
     persist(); closeSheet(); render(); showToast('已解除好友，不會通知對方。'); return;
   }
   if (action === 'confirm-block') {
@@ -994,6 +1030,7 @@ document.addEventListener('click', async (event) => {
     state.friendIds = state.friendIds.filter(item => item !== id);
     state.incomingFriendRequestIds = state.incomingFriendRequestIds.filter(item => item !== id);
     state.outgoingFriendRequestIds = state.outgoingFriendRequestIds.filter(item => item !== id);
+    state.activityInviteFriendIds = state.activityInviteFriendIds.filter(item => item !== id);
     if (!state.blockedFriendIds.includes(id) && getFriend(id)) state.blockedFriendIds = [...state.blockedFriendIds, id];
     persist(); closeSheet(); render(); showToast('已封鎖這位示意使用者。'); return;
   }
@@ -1031,9 +1068,20 @@ document.addEventListener('click', async (event) => {
   if (action === 'official') { showOfficialSheet(); return; }
   if (action === 'share') { showToast('已準備 LINE 分享預覽（Prototype 不會真的送出）。'); return; }
   if (action === 'privacy') {
-    showSheet(`<div class="sheet-header"><div><p class="eyebrow">資料由你決定</p><h2>個資與隱私說明</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><div class="notice notice-safe">${icon('lock')}<span>Prototype 只使用固定假資料，不蒐集真實身分證、付款、醫療或登入資料。</span></div><p style="margin-top:14px">好友活動分享預設關閉，可隨時開啟或關閉；關閉後好友不會看到你的活動名稱與時間。同行不分享電話、住址與即時位置，家人也看不到私人對話或完整活動紀錄。</p><button class="btn btn-primary btn-block" data-action="close-sheet">我知道了</button>`); return;
+    showSheet(`<div class="sheet-header"><div><p class="eyebrow">資料由你決定</p><h2>個資與隱私說明</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><div class="notice notice-safe">${icon('lock')}<span>Prototype 只使用固定假資料，不蒐集真實身分證、付款、醫療或登入資料。</span></div><p style="margin-top:14px">好友活動分享預設關閉。開啟總開關後仍要逐場選擇；好友只會看到活動名稱、日期與一般場地，不會看到報到時間、集合點或即時位置。關閉總開關後，所有活動會立即隱藏並清除逐場選擇。</p><button class="btn btn-primary btn-block" data-action="close-sheet">我知道了</button>`); return;
   }
-  if (action === 'toggle-setting') { const key = target.dataset.key; state[key] = !state[key]; persist(); render(); showToast('設定已儲存在這台裝置。'); return; }
+  if (action === 'toggle-activity-share') {
+    if (!state.friendActivitySharing) { showToast('請先開啟活動分享總開關。'); return; }
+    const id = target.dataset.id;
+    state.sharedActivityIds = state.sharedActivityIds.includes(id) ? state.sharedActivityIds.filter(item => item !== id) : [...state.sharedActivityIds, id];
+    persist(); render(); showToast(state.sharedActivityIds.includes(id) ? '好友現在可以看到這場活動。' : '這場活動已改為僅自己可見。'); return;
+  }
+  if (action === 'toggle-setting') {
+    const key = target.dataset.key; state[key] = !state[key];
+    if (key === 'friendActivitySharing' && !state[key]) state.sharedActivityIds = [];
+    persist(); render();
+    showToast(key === 'friendActivitySharing' ? (state[key] ? '已開啟總開關，請再逐場選擇要分享的活動。' : '已關閉分享並清除逐場選擇，所有活動立即隱藏。') : '設定已儲存在這台裝置。'); return;
+  }
   if (action === 'edit-interests') { showPreferenceSheet('interests', '我的興趣', ['散步','展覽','唱歌','課程','志工','聚餐']); return; }
   if (action === 'edit-mobility') { showPreferenceSheet('mobility', '行動偏好', ['少樓梯','步行 10 分鐘內','需要座位','捷運可到']); return; }
   if (action === 'sheet-pref') {
