@@ -1,6 +1,6 @@
 # 樂伴 Prototype
 
-依照產品 spec 製作的 mobile-first 可操作 prototype。活動、優惠、報名、好友動態、同行成員與安心查結果皆為示意資料；可選擇連線 OpenAI Responses API，讓 LLM 解析自然語句並從本地示意活動中整理最多 3 個推薦。
+依照產品 spec 製作的 mobile-first 可操作 prototype。活動、優惠、報名、好友動態、同行成員與安心查結果皆為示意資料；可選擇連線 OpenAI Responses API 或 Google Gemini API，讓 LLM 解析自然語句並從本地示意活動中整理最多 3 個推薦。
 
 ## 啟動
 
@@ -15,11 +15,13 @@ npm run dev
 ## 連線 LLM
 
 1. 用 `npm run dev` 啟動本機 server。
-2. App 進入「我的」→「OpenAI LLM 連線」。
-3. 輸入 OpenAI API key，選擇模型後儲存。
+2. App 進入「我的」→「LLM 連線」。
+3. 選擇 OpenAI 或 Google Gemini，輸入對應的 API key 後儲存。
 4. 回到首頁，用語音示意或文字搜尋活動。
 
-預設模型為 `gpt-5.6-luna`，也可選擇 `gpt-5.6-terra` 或 `gpt-5.6-sol`。模型只會從前端提供的本地活動清單選擇；活動事實仍以資料卡內容為準。
+OpenAI 預設模型為 `gpt-5.6-luna`，也可選擇 `gpt-5.6-terra` 或 `gpt-5.6-sol`；Gemini 這版先固定使用穩定版 `gemini-2.5-flash`。模型只會從前端提供的本地活動清單選擇；活動事實仍以資料卡內容為準。
+
+也可在啟動 server 前設定環境變數：OpenAI 使用 `OPENAI_API_KEY`／`OPENAI_MODEL`，Gemini 使用 `GEMINI_API_KEY`／`GEMINI_MODEL`。若要在兩組 key 同時存在時指定 Gemini，再設定 `LLM_PROVIDER=gemini`。
 
 ### API key 安全邊界
 
@@ -27,9 +29,9 @@ npm run dev
 - 不寫入 `localStorage`、檔案、log 或 Git；關閉 server 後即消失。
 - `.env`、`.env.*` 已由 `.gitignore` 排除。
 - 此入口只供本機 prototype 測試。正式部署應使用 server-side secret、使用者驗證、用量限制與 key 輪替，不應讓使用者在公開網頁輸入共用平台 key。
-- 呼叫 OpenAI API 可能產生費用，依帳戶與實際用量計算。
+- 呼叫 OpenAI 或 Gemini API 可能產生費用，依帳戶與實際用量計算。
 
-官方參考：[Responses API](https://developers.openai.com/api/reference/responses/create)、[Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)、[API Keys](https://platform.openai.com/api-keys)。
+官方參考：[OpenAI Responses API](https://developers.openai.com/api/reference/responses/create)、[OpenAI API Keys](https://platform.openai.com/api-keys)、[Gemini Generate Content](https://ai.google.dev/api/generate-content)、[Gemini API Keys](https://aistudio.google.com/apikey)。
 
 ## 建議測試路徑
 

@@ -120,7 +120,7 @@ const defaultState = {
   friendActivitySharing: false, friendIds: ['meiling', 'ade'],
   incomingFriendRequestIds: ['yulan', 'shufen'], outgoingFriendRequestIds: [], blockedFriendIds: [],
   sharedActivityIds: [], activityInviteFriendIds: [],
-  llmConnected: false, llmModel: 'gpt-5.6-luna', llmStatus: 'checking',
+  llmConnected: false, llmProvider: 'openai', llmModel: 'gpt-5.6-luna', llmStatus: 'checking',
   llmResult: null, llmError: '', recommendationIds: [],
   lastQuery: '這個星期三下午，有沒有免費、不要走太多路的活動？'
 };
@@ -151,7 +151,7 @@ let llmAbortController = null;
 
 function persist() {
   const {
-    screen, voiceStatus, scanStage, scanStep, llmConnected, llmModel,
+    screen, voiceStatus, scanStage, scanStep, llmConnected, llmProvider, llmModel,
     llmStatus, llmResult, llmError, recommendationIds, lastQuery, ...saved
   } = state;
   localStorage.setItem('leban-prototype-state', JSON.stringify(saved));
@@ -375,7 +375,7 @@ function renderResults() {
       <p>${escapeHtml(llm?.understoodQuery || '這 3 個都在星期三下午、免費，而且從捷運站步行 10 分鐘內。')}</p>
       ${llm?.clarifyingQuestion ? `<div class="small" style="margin-top:10px"><strong>還想確認：</strong>${escapeHtml(llm.clarifyingQuestion)}</div>` : ''}
     </div>
-    ${llm ? `<div class="notice notice-safe">${icon('check')}<span><strong>${state.llmModel} 已整理推薦順序</strong><br>LLM 只從示意活動清單選擇，時間、費用與資格仍以卡片資料為準。</span></div>` : ''}
+    ${llm ? `<div class="notice notice-safe">${icon('check')}<span><strong>${llmProviderName(state.llmProvider)}・${state.llmModel} 已整理推薦順序</strong><br>LLM 只從示意活動清單選擇，時間、費用與資格仍以卡片資料為準。</span></div>` : ''}
     ${demoRibbon()}
     ${ordered.map(item => activityCard(item, false, recommendationMap.get(item.id) || '')).join('')}
     <div class="result-actions"><button class="btn btn-outline" data-action="shuffle">換一批</button><button class="btn btn-secondary" data-action="voice-type">調整條件</button></div>
@@ -388,7 +388,7 @@ function renderLlmLoading() {
     ${topbar('正在整理推薦', 'home', false)}
     <div class="list-header" style="text-align:center;padding-top:42px">
       <div class="voice-orb listening" style="width:86px;height:86px;margin:0 auto 30px">${icon('search','lg')}</div>
-      <p class="eyebrow">${state.llmModel}</p><h1>正在理解你的條件</h1>
+      <p class="eyebrow">${llmProviderName(state.llmProvider)}・${state.llmModel}</p><h1>正在理解你的條件</h1>
       <p class="muted">只會從目前的示意活動中選擇，不會自行新增活動。</p>
     </div>
     <div class="scan-progress"><div class="scan-step done"><span class="scan-check">${icon('check','sm')}</span><span>讀取時間、地點與預算</span></div><div class="scan-step current"><span class="scan-check">2</span><span>比較活動條件</span></div><div class="scan-step"><span class="scan-check">3</span><span>整理推薦理由</span></div></div>
@@ -701,7 +701,7 @@ function renderProfile() {
       <button class="setting-row" data-action="edit-mobility"><span class="setting-icon">${icon('walk','sm')}</span><span class="setting-copy"><strong>地區與行動偏好</strong><span>${state.prefs.areas.join('、')}・${state.prefs.mobility.join('、')}</span></span>${icon('arrow','sm')}</button>
     </div></div>
     <div class="settings-group"><h2>AI 推薦（本機測試）</h2><div class="settings-card">
-      <button class="setting-row" data-action="llm-config"><span class="setting-icon">${icon('search','sm')}</span><span class="setting-copy"><strong>OpenAI LLM 連線</strong><span>${state.llmStatus === 'checking' ? '正在確認本機 server' : state.llmConnected ? `${state.llmModel}・只保留在 server 記憶體` : '未連線・目前使用示意推薦'}</span></span><span class="pill ${state.llmConnected ? '' : 'neutral'}">${state.llmConnected ? '已連線' : '未設定'}</span></button>
+      <button class="setting-row" data-action="llm-config"><span class="setting-icon">${icon('search','sm')}</span><span class="setting-copy"><strong>LLM 連線</strong><span>${state.llmStatus === 'checking' ? '正在確認本機 server' : state.llmConnected ? `${llmProviderName(state.llmProvider)}・${state.llmModel}・只保留在 server 記憶體` : '可連線 OpenAI 或 Gemini・目前使用示意推薦'}</span></span><span class="pill ${state.llmConnected ? '' : 'neutral'}">${state.llmConnected ? '已連線' : '未設定'}</span></button>
     </div><div class="notice notice-safe" style="margin-top:10px">${icon('lock','sm')}<span>API key 不會存入瀏覽器、Git 或檔案；關閉本機 server 後會消失。</span></div></div>
     <div class="settings-group"><h2>好友與活動分享</h2><div class="settings-card">
       <button class="setting-row" data-action="go" data-to="friends"><span class="setting-icon">${icon('users','sm')}</span><span class="setting-copy"><strong>好友與好友動態</strong><span>${state.friendIds.length} 位好友・查看好友公開的活動</span></span>${icon('arrow','sm')}</button>
@@ -764,21 +764,71 @@ function showOfficialSheet() {
   showSheet(`<div class="sheet-header"><div><p class="eyebrow">Prototype 官方來源示意</p><h2>先確認網址與發布單位</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div><div class="source-card"><strong>台北市政府官方資訊頁（示意）</strong><p>網域：gov.taipei</p><p>最後確認：2026/8/17</p></div><div class="notice notice-demo" style="margin-top:14px">${icon('info')}<span>這是 Prototype，不會真的開啟外部網站。</span></div><button class="btn btn-primary btn-block" style="margin-top:16px" data-action="close-sheet">我知道了</button>`);
 }
 
+const llmProviderOptions = {
+  openai: {
+    name: 'OpenAI',
+    keyLabel: 'OpenAI API key',
+    keyPlaceholder: 'sk-...',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    keyLink: '前往 OpenAI 建立 API key',
+    models: [
+      ['gpt-5.6-luna', 'GPT-5.6 Luna・快速省量'],
+      ['gpt-5.6-terra', 'GPT-5.6 Terra・平衡'],
+      ['gpt-5.6-sol', 'GPT-5.6 Sol・品質優先']
+    ]
+  },
+  gemini: {
+    name: 'Google Gemini',
+    keyLabel: 'Gemini API key',
+    keyPlaceholder: '貼上 Google AI Studio API key',
+    keyUrl: 'https://aistudio.google.com/apikey',
+    keyLink: '前往 Google AI Studio 建立 API key',
+    models: [['gemini-2.5-flash', 'Gemini 2.5 Flash・穩定快速']]
+  }
+};
+
+function llmProviderName(provider) {
+  return llmProviderOptions[provider]?.name || llmProviderOptions.openai.name;
+}
+
+function llmModelOptions(provider, selectedModel = '') {
+  const config = llmProviderOptions[provider] || llmProviderOptions.openai;
+  return config.models.map(([value, label]) => `<option value="${value}" ${selectedModel === value ? 'selected' : ''}>${label}</option>`).join('');
+}
+
+function updateLlmProviderFields(provider) {
+  const config = llmProviderOptions[provider] || llmProviderOptions.openai;
+  const keyLabel = document.querySelector('#llm-key-label');
+  const keyInput = document.querySelector('#llm-api-key');
+  const modelSelect = document.querySelector('#llm-model');
+  const keyLink = document.querySelector('#llm-key-link');
+  if (keyLabel) keyLabel.textContent = config.keyLabel;
+  if (keyInput) keyInput.placeholder = config.keyPlaceholder;
+  if (modelSelect) modelSelect.innerHTML = llmModelOptions(provider);
+  if (keyLink) {
+    keyLink.href = config.keyUrl;
+    keyLink.textContent = config.keyLink;
+  }
+}
+
 function showLlmConfigSheet() {
-  showSheet(`<div class="sheet-header"><div><p class="eyebrow">本機 Prototype 設定</p><h2>連線 OpenAI LLM</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div>
-    <div class="notice ${state.llmConnected ? 'notice-safe' : 'notice-demo'}">${icon(state.llmConnected ? 'check' : 'info')}<span>${state.llmConnected ? `<strong>${state.llmModel} 已連線</strong><br>輸入新 key 可取代目前設定。` : '尚未設定 API key，目前搜尋會使用固定示意推薦。'}</span></div>
-    <label class="form-label" for="llm-api-key">OpenAI API key</label>
-    <input id="llm-api-key" class="form-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-..." aria-describedby="llm-key-help" />
+  const provider = llmProviderOptions[state.llmProvider] ? state.llmProvider : 'openai';
+  const config = llmProviderOptions[provider];
+  showSheet(`<div class="sheet-header"><div><p class="eyebrow">本機 Prototype 設定</p><h2>連線 LLM</h2></div><button class="icon-btn" data-action="close-sheet" aria-label="關閉">${icon('close')}</button></div>
+    <div class="notice ${state.llmConnected ? 'notice-safe' : 'notice-demo'}">${icon(state.llmConnected ? 'check' : 'info')}<span>${state.llmConnected ? `<strong>${llmProviderName(provider)}・${state.llmModel} 已連線</strong><br>輸入新 key 可取代目前設定。` : '尚未設定 API key，目前搜尋會使用固定示意推薦。'}</span></div>
+    <label class="form-label" for="llm-provider">供應商</label>
+    <select id="llm-provider" class="form-input">
+      <option value="openai" ${provider === 'openai' ? 'selected' : ''}>OpenAI</option>
+      <option value="gemini" ${provider === 'gemini' ? 'selected' : ''}>Google Gemini</option>
+    </select>
+    <label id="llm-key-label" class="form-label" for="llm-api-key">${config.keyLabel}</label>
+    <input id="llm-api-key" class="form-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${config.keyPlaceholder}" aria-describedby="llm-key-help" />
     <p id="llm-key-help" class="small muted">只傳到這台電腦的 Node server，保留於記憶體；不寫入瀏覽器、檔案或 Git。</p>
     <label class="form-label" for="llm-model">模型</label>
-    <select id="llm-model" class="form-input">
-      <option value="gpt-5.6-luna" ${state.llmModel === 'gpt-5.6-luna' ? 'selected' : ''}>GPT-5.6 Luna・快速省量</option>
-      <option value="gpt-5.6-terra" ${state.llmModel === 'gpt-5.6-terra' ? 'selected' : ''}>GPT-5.6 Terra・平衡</option>
-      <option value="gpt-5.6-sol" ${state.llmModel === 'gpt-5.6-sol' ? 'selected' : ''}>GPT-5.6 Sol・品質優先</option>
-    </select>
+    <select id="llm-model" class="form-input">${llmModelOptions(provider, state.llmModel)}</select>
     <div id="llm-config-error" class="form-error" role="alert"></div>
     <div class="notice notice-danger" style="margin-top:14px">${icon('lock')}<span><strong>只適合本機測試</strong><br>正式部署時不可讓使用者在網頁輸入平台共用 key，應改用後端 secret 與個別帳戶權限。</span></div>
-    <p class="small" style="margin:14px 0"><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">前往 OpenAI 建立 API key</a></p>
+    <p class="small" style="margin:14px 0"><a id="llm-key-link" href="${config.keyUrl}" target="_blank" rel="noopener noreferrer">${config.keyLink}</a></p>
     <div class="button-stack"><button class="btn btn-primary btn-block" data-action="save-llm-config">儲存並啟用</button>${state.llmConnected ? '<button class="btn btn-outline btn-block" data-action="clear-llm-config">清除這次連線</button>' : ''}</div>`);
 }
 
@@ -819,6 +869,7 @@ async function refreshLlmStatus() {
     if (!response.ok) throw new Error('status unavailable');
     const data = await response.json();
     state.llmConnected = Boolean(data.connected);
+    state.llmProvider = data.provider || 'openai';
     state.llmModel = data.model || 'gpt-5.6-luna';
     state.llmStatus = 'ready';
   } catch {
@@ -857,6 +908,7 @@ async function runLlmSearch(query = state.lastQuery) {
     if (!response.ok) throw new Error(data.error || 'LLM 請求失敗。');
     const recommendations = Array.isArray(data.result?.recommendations) ? data.result.recommendations : [];
     if (!recommendations.length) throw new Error('LLM 沒有選出可顯示的活動。');
+    state.llmProvider = data.provider || state.llmProvider;
     state.llmModel = data.model || state.llmModel;
     state.llmResult = data.result;
     state.recommendationIds = recommendations.map(item => item.id);
@@ -1040,19 +1092,20 @@ document.addEventListener('click', async (event) => {
   }
   if (action === 'llm-config') { showLlmConfigSheet(); return; }
   if (action === 'save-llm-config') {
+    const provider = document.querySelector('#llm-provider')?.value || 'openai';
     const apiKey = document.querySelector('#llm-api-key')?.value || '';
-    const model = document.querySelector('#llm-model')?.value || 'gpt-5.6-luna';
+    const model = document.querySelector('#llm-model')?.value || (provider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-5.6-luna');
     const errorBox = document.querySelector('#llm-config-error');
     target.disabled = true; target.textContent = '正在儲存…';
     try {
       const response = await fetch('/api/llm/config', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ apiKey, model })
+        body: JSON.stringify({ provider, apiKey, model })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || '無法儲存 LLM 設定。');
-      state.llmConnected = true; state.llmModel = data.model; state.llmStatus = 'ready';
-      closeSheet(); render(); showToast('LLM 已連線。下一次搜尋會使用即時推薦。');
+      state.llmConnected = true; state.llmProvider = data.provider; state.llmModel = data.model; state.llmStatus = 'ready';
+      closeSheet(); render(); showToast(`${llmProviderName(data.provider)} 已連線。下一次搜尋會使用即時推薦。`);
     } catch (error) {
       target.disabled = false; target.textContent = '儲存並啟用';
       if (errorBox) errorBox.textContent = error.message;
@@ -1062,7 +1115,7 @@ document.addEventListener('click', async (event) => {
   if (action === 'clear-llm-config') {
     target.disabled = true;
     try { await fetch('/api/llm/config', { method: 'DELETE', headers: { Accept: 'application/json' } }); } catch {}
-    state.llmConnected = false; state.llmStatus = 'ready'; state.llmResult = null; state.recommendationIds = [];
+    state.llmConnected = false; state.llmProvider = 'openai'; state.llmModel = 'gpt-5.6-luna'; state.llmStatus = 'ready'; state.llmResult = null; state.recommendationIds = [];
     closeSheet(); render(); showToast('本機 server 記憶體中的 API key 已清除。'); return;
   }
   if (action === 'official') { showOfficialSheet(); return; }
@@ -1103,6 +1156,14 @@ app.addEventListener('change', (event) => {
   if (event.target.id === 'companion-consent') {
     const button = document.querySelector('#join-companion');
     if (button) button.disabled = !event.target.checked;
+  }
+});
+
+overlayRoot.addEventListener('change', (event) => {
+  if (event.target.id === 'llm-provider') {
+    updateLlmProviderFields(event.target.value);
+    const errorBox = document.querySelector('#llm-config-error');
+    if (errorBox) errorBox.textContent = '';
   }
 });
 

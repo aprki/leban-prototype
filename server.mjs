@@ -5,8 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 4173);
-const defaultModel = process.env.OPENAI_MODEL || 'gpt-5.6-luna';
-const supportedModels = new Set(['gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol']);
+const defaultModels = { openai: 'gpt-5.6-luna', gemini: 'gemini-2.5-flash' };
+const supportedModels = {
+  openai: new Set(['gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol']),
+  gemini: new Set(['gemini-2.5-flash'])
+};
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -16,12 +19,19 @@ const types = {
   '.png': 'image/png'
 };
 
+function initialLlmConfig() {
+  const requestedProvider = cleanText(process.env.LLM_PROVIDER, 20).toLowerCase();
+  const provider = requestedProvider === 'gemini' || (!process.env.OPENAI_API_KEY && process.env.GEMINI_API_KEY)
+    ? 'gemini'
+    : 'openai';
+  const apiKey = provider === 'gemini' ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY;
+  const requestedModel = provider === 'gemini' ? process.env.GEMINI_MODEL : process.env.OPENAI_MODEL;
+  const model = supportedModels[provider].has(requestedModel) ? requestedModel : defaultModels[provider];
+  return { provider, apiKey: apiKey || '', model, source: apiKey ? 'environment' : 'runtime' };
+}
+
 // Prototype-only runtime configuration. The key is never written to disk.
-let llmConfig = {
-  apiKey: process.env.OPENAI_API_KEY || '',
-  model: supportedModels.has(defaultModel) ? defaultModel : 'gpt-5.6-luna',
-  source: process.env.OPENAI_API_KEY ? 'environment' : 'runtime'
-};
+let llmConfig = initialLlmConfig();
 
 function sendJson(response, statusCode, body) {
   response.writeHead(statusCode, {
@@ -82,7 +92,7 @@ function cleanCatalog(items) {
   })).filter(item => item.id && item.title);
 }
 
-function outputText(apiResponse) {
+function openAiOutputText(apiResponse) {
   if (typeof apiResponse.output_text === 'string') return apiResponse.output_text;
   for (const output of apiResponse.output || []) {
     for (const content of output.content || []) {
@@ -92,17 +102,27 @@ function outputText(apiResponse) {
   return '';
 }
 
-function upstreamError(statusCode, payload) {
+function geminiOutputText(apiResponse) {
+  return (apiResponse.candidates || [])
+    .flatMap(candidate => candidate?.content?.parts || [])
+    .map(part => typeof part?.text === 'string' ? part.text : '')
+    .join('');
+}
+
+function upstreamError(provider, statusCode, payload) {
+  const upstreamMessage = cleanText(payload?.error?.message, 240);
+  if (statusCode === 400 && provider === 'gemini' && (payload?.error?.status === 'API_KEY_INVALID' || /api key.*(invalid|not valid)/i.test(upstreamMessage))) {
+    return 'Gemini API key 無效或已失效，請回到「我的」重新設定。';
+  }
   if (statusCode === 401) return 'API key 無效或已失效，請回到「我的」重新設定。';
   if (statusCode === 429) return 'API 使用量已達限制，請稍後再試或檢查帳戶額度。';
   if (statusCode === 403) return '這組 API key 沒有使用所選模型的權限。';
-  if (statusCode >= 500) return 'OpenAI 服務暫時無法回應，已保留原本的示意推薦。';
-  return cleanText(payload?.error?.message, 240) || 'LLM 請求失敗，請稍後再試。';
+  if (statusCode >= 500) return `${provider === 'gemini' ? 'Gemini' : 'OpenAI'} 服務暫時無法回應，已保留原本的示意推薦。`;
+  return upstreamMessage || 'LLM 請求失敗，請稍後再試。';
 }
 
-async function recommendActivities({ query, preferences, activities }) {
-  const ids = activities.map(activity => activity.id);
-  const schema = {
+function recommendationSchema(ids) {
+  return {
     type: 'object',
     properties: {
       understoodQuery: { type: 'string' },
@@ -128,46 +148,108 @@ async function recommendActivities({ query, preferences, activities }) {
     required: ['understoodQuery', 'conditions', 'recommendations', 'clarifyingQuestion'],
     additionalProperties: false
   };
+}
+
+function validatedRecommendations(result, ids) {
+  if (!result || typeof result !== 'object' || !Array.isArray(result.recommendations)) {
+    throw new Error('LLM 回傳格式不完整，已改用原本的示意推薦。');
+  }
+  const seen = new Set();
+  const recommendations = result.recommendations
+    .filter(item => item && ids.includes(item.id) && typeof item.reason === 'string' && item.reason.trim())
+    .filter(item => !seen.has(item.id) && seen.add(item.id))
+    .slice(0, 3)
+    .map(item => ({ id: item.id, reason: cleanText(item.reason, 300) }));
+  if (!recommendations.length) throw new Error('LLM 沒有選出可顯示的活動。');
+  return {
+    understoodQuery: cleanText(result.understoodQuery, 300),
+    conditions: {
+      time: cleanText(result.conditions?.time, 100),
+      area: cleanText(result.conditions?.area, 100),
+      budget: cleanText(result.conditions?.budget, 100),
+      mobility: cleanText(result.conditions?.mobility, 100)
+    },
+    recommendations,
+    clarifyingQuestion: cleanText(result.clarifyingQuestion, 240)
+  };
+}
+
+async function openAiRecommendations({ query, preferences, activities, schema, signal }) {
+  const upstream = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST', signal,
+    headers: { 'Authorization': `Bearer ${llmConfig.apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: llmConfig.model, store: false, max_output_tokens: 800,
+      input: [
+        {
+          role: 'system',
+          content: [{
+            type: 'input_text',
+            text: '你是台灣在地活動資訊整理助手。只可從提供的活動清單選擇，不得新增活動、時間、價格、資格或交通事實。使用台灣繁體中文，最多推薦 3 個，理由必須直接對應使用者條件與清單欄位。資訊不足時在 clarifyingQuestion 提出一個簡短問題，否則回傳空字串。'
+          }]
+        },
+        {
+          role: 'user',
+          content: [{ type: 'input_text', text: JSON.stringify({ request: query, userPreferences: preferences, availableActivities: activities }) }]
+        }
+      ],
+      text: { format: { type: 'json_schema', name: 'activity_recommendations', strict: true, schema } }
+    })
+  });
+  const payload = await upstream.json().catch(() => ({}));
+  if (!upstream.ok) {
+    const error = new Error(upstreamError('openai', upstream.status, payload));
+    error.statusCode = upstream.status === 429 ? 429 : 502;
+    throw error;
+  }
+  return { text: openAiOutputText(payload), responseId: payload.id || null };
+}
+
+async function geminiRecommendations({ query, preferences, activities, schema, signal }) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(llmConfig.model)}:generateContent`;
+  const upstream = await fetch(endpoint, {
+    method: 'POST', signal,
+    headers: { 'x-goog-api-key': llmConfig.apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [{
+          text: '你是台灣在地活動資訊整理助手。只可從提供的活動清單選擇，不得新增活動、時間、價格、資格或交通事實。使用台灣繁體中文，最多推薦 3 個，理由必須直接對應使用者條件與清單欄位。資訊不足時在 clarifyingQuestion 提出一個簡短問題，否則回傳空字串。'
+        }]
+      },
+      contents: [{
+        role: 'user',
+        parts: [{ text: JSON.stringify({ request: query, userPreferences: preferences, availableActivities: activities }) }]
+      }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseJsonSchema: schema,
+        maxOutputTokens: 800
+      }
+    })
+  });
+  const payload = await upstream.json().catch(() => ({}));
+  if (!upstream.ok) {
+    const error = new Error(upstreamError('gemini', upstream.status, payload));
+    error.statusCode = upstream.status === 429 ? 429 : 502;
+    throw error;
+  }
+  return { text: geminiOutputText(payload), responseId: payload.responseId || null };
+}
+
+async function recommendActivities({ query, preferences, activities }) {
+  const ids = activities.map(activity => activity.id);
+  const schema = recommendationSchema(ids);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25_000);
   try {
-    const upstream = await fetch('https://api.openai.com/v1/responses', {
-      method: 'POST', signal: controller.signal,
-      headers: { 'Authorization': `Bearer ${llmConfig.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: llmConfig.model, store: false, max_output_tokens: 800,
-        input: [
-          {
-            role: 'system',
-            content: [{
-              type: 'input_text',
-              text: '你是台灣在地活動資訊整理助手。只可從提供的活動清單選擇，不得新增活動、時間、價格、資格或交通事實。使用台灣繁體中文，最多推薦 3 個，理由必須直接對應使用者條件與清單欄位。資訊不足時在 clarifyingQuestion 提出一個簡短問題，否則回傳空字串。'
-            }]
-          },
-          {
-            role: 'user',
-            content: [{
-              type: 'input_text',
-              text: JSON.stringify({ request: query, userPreferences: preferences, availableActivities: activities })
-            }]
-          }
-        ],
-        text: { format: { type: 'json_schema', name: 'activity_recommendations', strict: true, schema } }
-      })
-    });
-    const payload = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      const error = new Error(upstreamError(upstream.status, payload));
-      error.statusCode = upstream.status === 429 ? 429 : 502;
-      throw error;
-    }
-    const text = outputText(payload);
+    const response = llmConfig.provider === 'gemini'
+      ? await geminiRecommendations({ query, preferences, activities, schema, signal: controller.signal })
+      : await openAiRecommendations({ query, preferences, activities, schema, signal: controller.signal });
+    const text = response.text;
     if (!text) throw new Error('LLM 沒有回傳可讀取的推薦結果。');
-    const result = JSON.parse(text);
-    const seen = new Set();
-    result.recommendations = result.recommendations.filter(item => ids.includes(item.id) && !seen.has(item.id) && seen.add(item.id));
-    return { result, responseId: payload.id || null, model: llmConfig.model };
+    const result = validatedRecommendations(JSON.parse(text), ids);
+    return { result, responseId: response.responseId, provider: llmConfig.provider, model: llmConfig.model };
   } catch (error) {
     if (error.name === 'AbortError') {
       const timeoutError = new Error('LLM 回應逾時，已改用原本的示意推薦。');
@@ -187,7 +269,7 @@ async function handleApi(request, response, pathname) {
   }
   if (request.method === 'GET' && pathname === '/api/llm/status') {
     sendJson(response, 200, {
-      connected: Boolean(llmConfig.apiKey), model: llmConfig.model,
+      connected: Boolean(llmConfig.apiKey), provider: llmConfig.provider, model: llmConfig.model,
       source: llmConfig.apiKey ? llmConfig.source : 'none'
     });
     return;
@@ -195,25 +277,34 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'POST' && pathname === '/api/llm/config') {
     try {
       const body = await readJson(request, 24_000);
+      const provider = cleanText(body.provider, 20).toLowerCase() || 'openai';
       const apiKey = cleanText(body.apiKey, 300);
-      const model = cleanText(body.model, 60) || 'gpt-5.6-luna';
-      if (!/^sk-[A-Za-z0-9_-]{20,}$/.test(apiKey)) {
+      if (!supportedModels[provider]) {
+        sendJson(response, 400, { error: '不支援這個 LLM 供應商。' });
+        return;
+      }
+      const model = cleanText(body.model, 60) || defaultModels[provider];
+      if (provider === 'openai' && !/^sk-[A-Za-z0-9_-]{20,}$/.test(apiKey)) {
         sendJson(response, 400, { error: 'API key 格式不正確。請輸入以 sk- 開頭的 OpenAI API key。' });
         return;
       }
-      if (!supportedModels.has(model)) {
+      if (provider === 'gemini' && !/^[A-Za-z0-9_-]{20,}$/.test(apiKey)) {
+        sendJson(response, 400, { error: 'Gemini API key 格式不正確，請從 Google AI Studio 複製完整 key。' });
+        return;
+      }
+      if (!supportedModels[provider].has(model)) {
         sendJson(response, 400, { error: '不支援這個模型選項。' });
         return;
       }
-      llmConfig = { apiKey, model, source: 'runtime' };
-      sendJson(response, 200, { connected: true, model, storage: 'server_memory_only' });
+      llmConfig = { provider, apiKey, model, source: 'runtime' };
+      sendJson(response, 200, { connected: true, provider, model, storage: 'server_memory_only' });
     } catch (error) {
       sendJson(response, error.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: '無法讀取設定內容。' });
     }
     return;
   }
   if (request.method === 'DELETE' && pathname === '/api/llm/config') {
-    llmConfig = { apiKey: '', model: 'gpt-5.6-luna', source: 'runtime' };
+    llmConfig = { provider: 'openai', apiKey: '', model: defaultModels.openai, source: 'runtime' };
     sendJson(response, 200, { connected: false });
     return;
   }
@@ -271,5 +362,5 @@ const server = http.createServer(async (request, response) => {
 
 server.listen(port, '127.0.0.1', () => {
   console.log(`樂伴 Prototype 已啟動：http://127.0.0.1:${port}`);
-  console.log(`LLM：${llmConfig.apiKey ? `${llmConfig.model} 已設定（${llmConfig.source}）` : '尚未設定，可在 App「我的」頁連線'}`);
+  console.log(`LLM：${llmConfig.apiKey ? `${llmConfig.provider}/${llmConfig.model} 已設定（${llmConfig.source}）` : '尚未設定，可在 App「我的」頁連線'}`);
 });
